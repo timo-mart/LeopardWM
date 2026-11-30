@@ -14,8 +14,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock};
 use tracing::warn;
-use windows::core::BOOL;
-use windows::Win32::Foundation::{HWND, RECT};
+use windows::core::{w, BOOL};
+use windows::Win32::Foundation::{HANDLE, HWND, RECT};
 use windows::Win32::Graphics::Dwm::{
     DwmQueryThumbnailSourceSize, DwmRegisterThumbnail, DwmUnregisterThumbnail,
     DwmUpdateThumbnailProperties, DWM_THUMBNAIL_PROPERTIES, DWM_TNP_OPACITY,
@@ -28,10 +28,11 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetSystemMetrics,
-    RegisterClassW, SetWindowPos, UpdateLayeredWindow, CW_USEDEFAULT, HWND_NOTOPMOST, HWND_TOPMOST,
-    MSG, SET_WINDOW_POS_FLAGS, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
-    SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, ULW_ALPHA, WNDCLASSW,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE,
+    RegisterClassW, SetPropW, SetWindowPos, ShowWindow, UpdateLayeredWindow, CW_USEDEFAULT,
+    HWND_NOTOPMOST, HWND_TOPMOST, MSG, SET_WINDOW_POS_FLAGS, SM_CXVIRTUALSCREEN,
+    SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE, ULW_ALPHA, WNDCLASSW, WS_EX_LAYERED,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 /// Class name for the singleton thumbnail host window. Listed in
@@ -419,7 +420,7 @@ impl ThumbnailHost {
                         ex_style,
                         windows::core::PCWSTR(class_name.as_ptr()),
                         None,
-                        WS_POPUP | WS_VISIBLE,
+                        WS_POPUP,
                         origin.0,
                         origin.1,
                         vw,
@@ -448,6 +449,14 @@ impl ThumbnailHost {
                                 vh,
                                 SWP_NOACTIVATE,
                             );
+                            // The virtual-screen animation host must not trigger
+                            // the Shell's fullscreen Do Not Disturb behavior.
+                            let _ = SetPropW(
+                                h,
+                                w!("NonRudeHWND"),
+                                Some(HANDLE(std::ptr::dangling_mut())),
+                            );
+                            let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
                             let _ = tx.send(Ok(h.0 as isize));
                             let mut msg = MSG::default();
                             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
