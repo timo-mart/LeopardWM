@@ -100,6 +100,19 @@ impl WorkspaceRow {
         self.columns.get(index)
     }
 
+    pub(crate) fn maximized_column_index(&self) -> Option<usize> {
+        let state = self.maximized_column.as_ref()?;
+        self.columns
+            .iter()
+            .position(|column| column.contains(state.sentinel_window))
+    }
+
+    pub(crate) fn clear_maximized_for_column(&mut self, column_index: usize) {
+        if self.maximized_column_index() == Some(column_index) {
+            self.maximized_column = None;
+        }
+    }
+
     /// Get a column's width before maximization, or its current width otherwise.
     pub fn column_restore_width(&self, index: usize) -> Option<i32> {
         let column = self.columns.get(index)?;

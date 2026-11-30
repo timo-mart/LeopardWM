@@ -9,19 +9,21 @@ pub enum PresetCycle {
     Wrap,
 }
 
+const PRESET_TOLERANCE: f64 = 0.005;
+
 fn cycle_preset(presets: &[f64], current: f64, cycle: PresetCycle) -> Option<f64> {
     let mut sorted = presets.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    const TOLERANCE: f64 = 0.005;
     let target = match cycle {
         PresetCycle::Down => sorted
             .iter()
             .rev()
-            .find(|&&p| p < current - TOLERANCE)
+            .find(|&&p| p < current - PRESET_TOLERANCE)
             .copied(),
-        PresetCycle::Up | PresetCycle::Wrap => {
-            sorted.iter().find(|&&p| p > current + TOLERANCE).copied()
-        }
+        PresetCycle::Up | PresetCycle::Wrap => sorted
+            .iter()
+            .find(|&&p| p > current + PRESET_TOLERANCE)
+            .copied(),
     };
     target.or_else(|| match cycle {
         PresetCycle::Wrap => sorted.first().copied(),
@@ -211,7 +213,7 @@ impl Workspace {
         self.toggle_maximize_column(viewport_width);
     }
 
-    /// Toggle maximizing the focused column to fill the viewport width.
+    /// Restore the focused column if maximized, or maximize it to the viewport.
     pub fn toggle_maximize_column(&mut self, viewport_width: i32) -> bool {
         if let Some(fs_wid) = self.fullscreen_window.take() {
             self.window_min_widths.remove(&fs_wid);
@@ -219,34 +221,41 @@ impl Workspace {
         }
 
         let fr = self.focused_row;
-        let vis_w = self.visible_width(viewport_width);
-
         let focused_was_maximized = self.focused_column_is_maximized();
         self.restore_maximized_column_in_row(fr, None);
         if focused_was_maximized {
             return false;
         }
+        self.maximize_column_in_row(fr, self.rows[fr].focused_column, viewport_width)
+    }
 
-        let row = &mut self.rows[fr];
-        if let Some(column) = row.columns.get(row.focused_column) {
-            let original_width = column.width;
-            let sentinel_window = match column.windows().first() {
-                Some(&wid) => wid,
-                None => return false,
-            };
-            let width_fraction_cache = column.width_fraction_cache.clone();
-            if let Some(column) = row.columns.get_mut(row.focused_column) {
-                column.set_width(vis_w);
-            }
-            row.maximized_column = Some(super::MaximizedColumnState {
-                original_width,
-                width_fraction_cache,
-                sentinel_window,
-            });
+    fn maximize_column_in_row(
+        &mut self,
+        row_idx: usize,
+        col_idx: usize,
+        viewport_width: i32,
+    ) -> bool {
+        let full_width = self.visible_width(viewport_width);
+        let row = &mut self.rows[row_idx];
+        let Some(&sentinel_window) = row.columns.get(col_idx).and_then(|c| c.windows().first())
+        else {
+            return false;
+        };
+        if row.maximized_column_index() == Some(col_idx) {
+            row.columns[col_idx].set_width(full_width);
             return true;
         }
 
-        false
+        self.restore_maximized_column_in_row(row_idx, None);
+        let row = &mut self.rows[row_idx];
+        let column = &mut row.columns[col_idx];
+        row.maximized_column = Some(super::MaximizedColumnState {
+            original_width: column.width,
+            width_fraction_cache: column.width_fraction_cache.clone(),
+            sentinel_window,
+        });
+        column.set_width(full_width);
+        true
     }
 
     /// Set the focused column's width as a fraction of usable viewport width.
@@ -441,7 +450,9 @@ impl Workspace {
     fn cycle_width_impl(&mut self, presets: &[f64], viewport_width: i32, cycle: PresetCycle) {
         let fr = self.focused_row;
         let foc = self.rows[fr].focused_column;
-        self.restore_maximized_column_in_row(fr, Some(foc));
+        if !self.focused_column_is_maximized() {
+            self.restore_maximized_column_in_row(fr, Some(foc));
+        }
         if presets.is_empty() {
             return;
         }
@@ -456,9 +467,18 @@ impl Workspace {
         let current_frac =
             self.effective_column_width(column).saturating_add(gap) as f64 / base as f64;
 
-        if let Some(frac) = cycle_preset(presets, current_frac, cycle) {
-            let new_width = (base as f64 * frac - gap as f64).floor() as i32;
-            self.rows[fr].columns[foc].set_width(new_width);
+        let up = matches!(cycle, PresetCycle::Up);
+        let target = cycle_preset(presets, current_frac, cycle)
+            .or_else(|| (up && current_frac + PRESET_TOLERANCE < 1.0).then_some(1.0));
+        if let Some(fraction) = target {
+            if fraction == 1.0 {
+                self.maximize_column_in_row(fr, foc, viewport_width);
+            } else {
+                let row = &mut self.rows[fr];
+                row.clear_maximized_for_column(foc);
+                let new_width = (base as f64 * fraction - gap as f64).floor() as i32;
+                row.columns[foc].set_width(new_width);
+            }
         }
     }
 
@@ -484,23 +504,16 @@ impl Workspace {
         if let Some(new_w) =
             self.nearest_preset_width_in_row(row_idx, col_idx, new_width, presets, viewport_width)
         {
-            if let Some(row) = self.rows.get_mut(row_idx) {
-                if let Some(column) = row.columns.get_mut(col_idx) {
-                    if row
-                        .maximized_column
-                        .as_ref()
-                        .is_some_and(|state| column.contains(state.sentinel_window))
-                    {
-                        row.maximized_column = None;
-                    }
-                    column.set_width(new_w);
-                }
-                if let Some(column) = row.columns.get(col_idx) {
-                    for wid in column.windows() {
-                        self.window_min_widths.remove(wid);
-                        self.window_min_heights.remove(wid);
-                    }
-                }
+            if new_w == self.visible_width(viewport_width) {
+                self.maximize_column_in_row(row_idx, col_idx, viewport_width);
+            } else {
+                let row = &mut self.rows[row_idx];
+                row.clear_maximized_for_column(col_idx);
+                row.columns[col_idx].set_width(new_w);
+            }
+            for wid in self.rows[row_idx].columns[col_idx].windows() {
+                self.window_min_widths.remove(wid);
+                self.window_min_heights.remove(wid);
             }
         }
     }
@@ -647,6 +660,9 @@ impl Workspace {
         let min_frac = (min_width + gap) as f64 / base as f64;
 
         let mut sorted = presets.to_vec();
+        if !sorted.contains(&1.0) {
+            sorted.push(1.0);
+        }
         sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
 
         let nearest = sorted
@@ -756,13 +772,7 @@ impl Workspace {
             return;
         };
         let row = &mut self.rows[row_idx];
-        if row
-            .maximized_column
-            .as_ref()
-            .is_some_and(|state| row.columns[col_idx].contains(state.sentinel_window))
-        {
-            row.maximized_column = None;
-        }
+        row.clear_maximized_for_column(col_idx);
         let column = &mut row.columns[col_idx];
         column.set_width(width);
         if let Some(weight) = weight {
