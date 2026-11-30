@@ -1212,6 +1212,14 @@ pub struct HotkeyConfig {
     #[serde(default = "default_scroll_modifier")]
     pub scroll_modifier: String,
 
+    /// Optional extra mouse-wheel modifier chords. Blank or "none" disables a layer.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub secondary_scroll_modifier: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub horizontal_scroll_modifier: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub secondary_horizontal_scroll_modifier: String,
+
     /// Commands the user has intentionally left unbound. The defaults-merge
     /// skips re-adding their default binding, so a cleared binding stays
     /// cleared instead of springing back on the next load.
@@ -1227,6 +1235,9 @@ impl Default for HotkeyConfig {
     fn default() -> Self {
         Self {
             scroll_modifier: default_scroll_modifier(),
+            secondary_scroll_modifier: String::new(),
+            horizontal_scroll_modifier: String::new(),
+            secondary_horizontal_scroll_modifier: String::new(),
             disabled: Vec::new(),
             bindings: leopardwm_ipc::hotkeys::default_bindings_map()
                 .into_iter()
@@ -1274,6 +1285,14 @@ pub struct GestureConfig {
     /// Command for modifier+scroll down (physical mouse wheel).
     #[serde(default = "default_scroll_down")]
     pub scroll_down: String,
+
+    /// Command bindings for optional wheel layers.
+    pub secondary_scroll_up: String,
+    pub secondary_scroll_down: String,
+    pub horizontal_scroll_left: String,
+    pub horizontal_scroll_right: String,
+    pub secondary_horizontal_scroll_left: String,
+    pub secondary_horizontal_scroll_right: String,
 
     /// Startup-only bounded diagnostic capture duration in seconds.
     /// `0` disables capture (default). Clamped to [`MAX_DIAGNOSTIC_CAPTURE_SECS`].
@@ -1343,6 +1362,12 @@ impl Default for GestureConfig {
             swipe_down: default_swipe_down(),
             scroll_up: default_scroll_up(),
             scroll_down: default_scroll_down(),
+            secondary_scroll_up: "move_window_right".into(),
+            secondary_scroll_down: "move_window_left".into(),
+            horizontal_scroll_left: "focus_left".into(),
+            horizontal_scroll_right: "focus_right".into(),
+            secondary_horizontal_scroll_left: "move_window_left".into(),
+            secondary_horizontal_scroll_right: "move_window_right".into(),
             diagnostic_capture_secs: 0,
         }
     }
@@ -3004,6 +3029,9 @@ mod tests {
         let defaults = HotkeyConfig::default();
         let mut saved = HotkeyConfig {
             scroll_modifier: default_scroll_modifier(),
+            secondary_scroll_modifier: String::new(),
+            horizontal_scroll_modifier: String::new(),
+            secondary_horizontal_scroll_modifier: String::new(),
             disabled: Vec::new(),
             bindings: BTreeMap::from([("Ctrl+Alt+X".to_string(), "focus_left".to_string())]),
         };
@@ -3209,6 +3237,9 @@ mod tests {
     fn test_hotkey_merge_adds_missing_defaults() {
         let mut user = HotkeyConfig {
             scroll_modifier: default_scroll_modifier(),
+            secondary_scroll_modifier: String::new(),
+            horizontal_scroll_modifier: String::new(),
+            secondary_horizontal_scroll_modifier: String::new(),
             disabled: Vec::new(),
             bindings: BTreeMap::new(),
         };
@@ -3237,6 +3268,9 @@ mod tests {
     fn test_hotkey_merge_preserves_user_binding_on_default_key() {
         let mut user = HotkeyConfig {
             scroll_modifier: default_scroll_modifier(),
+            secondary_scroll_modifier: String::new(),
+            horizontal_scroll_modifier: String::new(),
+            secondary_horizontal_scroll_modifier: String::new(),
             disabled: Vec::new(),
             bindings: BTreeMap::from([("Ctrl+Alt+H".to_string(), "focus_right".to_string())]),
         };
@@ -3254,6 +3288,9 @@ mod tests {
     fn test_hotkey_merge_preserves_user_binding_with_alternate_spelling() {
         let mut user = HotkeyConfig {
             scroll_modifier: default_scroll_modifier(),
+            secondary_scroll_modifier: String::new(),
+            horizontal_scroll_modifier: String::new(),
+            secondary_horizontal_scroll_modifier: String::new(),
             disabled: Vec::new(),
             bindings: BTreeMap::from([("alt+ctrl+h".to_string(), "focus_right".to_string())]),
         };
@@ -3278,6 +3315,9 @@ mod tests {
         ] {
             let mut hotkeys = HotkeyConfig {
                 scroll_modifier: default_scroll_modifier(),
+                secondary_scroll_modifier: String::new(),
+                horizontal_scroll_modifier: String::new(),
+                secondary_horizontal_scroll_modifier: String::new(),
                 disabled: Vec::new(),
                 bindings: BTreeMap::from([(spelling.to_string(), "focus_left".to_string())]),
             };
@@ -3309,6 +3349,9 @@ mod tests {
     fn test_merge_skips_disabled_commands() {
         let mut hk = HotkeyConfig {
             scroll_modifier: default_scroll_modifier(),
+            secondary_scroll_modifier: String::new(),
+            horizontal_scroll_modifier: String::new(),
+            secondary_horizontal_scroll_modifier: String::new(),
             disabled: vec!["consume_from_right".to_string()],
             bindings: BTreeMap::new(),
         };
@@ -3325,6 +3368,9 @@ mod tests {
     fn test_merge_does_not_overwrite_user_bound_default_key() {
         let mut hk = HotkeyConfig {
             scroll_modifier: default_scroll_modifier(),
+            secondary_scroll_modifier: String::new(),
+            horizontal_scroll_modifier: String::new(),
+            secondary_horizontal_scroll_modifier: String::new(),
             disabled: Vec::new(),
             bindings: BTreeMap::new(),
         };

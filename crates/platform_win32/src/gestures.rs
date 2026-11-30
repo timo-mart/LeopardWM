@@ -31,6 +31,12 @@ pub enum GestureEvent {
     ScrollUp,
     /// Modifier + mouse wheel scroll down
     ScrollDown,
+    SecondaryScrollUp,
+    SecondaryScrollDown,
+    HorizontalScrollLeft,
+    HorizontalScrollRight,
+    SecondaryHorizontalScrollLeft,
+    SecondaryHorizontalScrollRight,
 }
 
 impl GestureEvent {
@@ -43,6 +49,12 @@ impl GestureEvent {
             Self::SwipeDown => "swipe_down",
             Self::ScrollUp => "scroll_up",
             Self::ScrollDown => "scroll_down",
+            Self::SecondaryScrollUp => "secondary_scroll_up",
+            Self::SecondaryScrollDown => "secondary_scroll_down",
+            Self::HorizontalScrollLeft => "horizontal_scroll_left",
+            Self::HorizontalScrollRight => "horizontal_scroll_right",
+            Self::SecondaryHorizontalScrollLeft => "secondary_horizontal_scroll_left",
+            Self::SecondaryHorizontalScrollRight => "secondary_horizontal_scroll_right",
         }
     }
 }
@@ -245,7 +257,7 @@ impl WheelGestureEngine {
     }
 
     fn process(&mut self, input: WheelGestureInput) -> WheelGestureResult {
-        if input.axis == WheelAxis::Vertical && input.mods_held {
+        if input.mods_held {
             return self.process_navigation(input);
         }
         if input.swipe_candidate {
@@ -398,13 +410,14 @@ fn scroll_event(delta: i32) -> GestureEvent {
 }
 
 struct GestureAccumState {
-    engine: WheelGestureEngine,
+    engines: [WheelGestureEngine; 4],
     started_at: std::time::Instant,
 }
 
 /// Modifier flags for scroll wheel navigation, stored as a bitmask.
 /// Bit 0 = Ctrl, Bit 1 = Alt, Bit 2 = Shift, Bit 3 = Win.
-static SCROLL_MODIFIER_FLAGS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0x03); // default: Ctrl + Alt
+static SCROLL_MODIFIER_FLAGS: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(0x03); // default: Ctrl + Alt
 
 static GESTURE_SENDER: std::sync::Mutex<Option<mpsc::Sender<GestureEvent>>> =
     std::sync::Mutex::new(None);
@@ -507,20 +520,41 @@ fn clear_gesture_state() {
 /// Parses a modifier string like "Ctrl+Alt" or "Ctrl+Shift". "none" disables
 /// modifier navigation; empty or wholly unrecognized values use Ctrl+Alt.
 /// Unrecognized tokens in combinations are ignored.
-pub fn set_scroll_modifier(modifier_str: &str) {
-    let flags = parse_scroll_modifier(modifier_str);
-    SCROLL_MODIFIER_FLAGS.store(flags, std::sync::atomic::Ordering::Relaxed);
-    tracing::debug!(
-        "Scroll modifier set to: {} (flags=0x{:02x})",
-        leopardwm_ipc::log_text::text(modifier_str),
-        flags
-    );
+pub fn set_scroll_modifiers(
+    primary: &str,
+    secondary: &str,
+    horizontal: &str,
+    secondary_horizontal: &str,
+) {
+    let flags = [
+        parse_scroll_modifier(primary),
+        scroll_modifier_bits(secondary),
+        scroll_modifier_bits(horizontal),
+        scroll_modifier_bits(secondary_horizontal),
+    ];
+    let mut state = GESTURE_STATE.lock().unwrap_or_else(recover_poisoned_mutex);
+    if SCROLL_MODIFIER_FLAGS.swap(u32::from_le_bytes(flags), Ordering::Relaxed)
+        != u32::from_le_bytes(flags)
+    {
+        if let Some(state) = state.as_mut() {
+            state.engines = std::array::from_fn(|_| WheelGestureEngine::new());
+        }
+    }
 }
 
 fn parse_scroll_modifier(modifier_str: &str) -> u8 {
     if modifier_str.trim().eq_ignore_ascii_case("none") {
         return 0;
     }
+    let flags = scroll_modifier_bits(modifier_str);
+    if flags == 0 {
+        0x03
+    } else {
+        flags
+    }
+}
+
+fn scroll_modifier_bits(modifier_str: &str) -> u8 {
     let mut flags: u8 = 0;
     for part in modifier_str.split('+') {
         match part.trim().to_lowercase().as_str() {
@@ -530,9 +564,6 @@ fn parse_scroll_modifier(modifier_str: &str) -> u8 {
             "win" | "super" => flags |= 0x08,
             _ => {}
         }
-    }
-    if flags == 0 {
-        flags = 0x03;
     }
     flags
 }
@@ -593,7 +624,7 @@ fn start_gesture_thread(raw_input: bool) -> Result<(GestureHandle, Option<String
             Win32Error::HookInstallFailed("Gesture state mutex poisoned".to_string())
         })?;
         *state = Some(GestureAccumState {
-            engine: WheelGestureEngine::new(),
+            engines: std::array::from_fn(|_| WheelGestureEngine::new()),
             started_at: std::time::Instant::now(),
         });
     }
@@ -707,6 +738,25 @@ fn start_gesture_thread(raw_input: bool) -> Result<(GestureHandle, Option<String
         },
         raw_input_error,
     ))
+}
+
+fn select_scroll_layer(flags: [u8; 4], first: usize, held: impl Fn(u8) -> bool) -> Option<usize> {
+    (first..first + 2)
+        .filter(|&layer| flags[layer] != 0 && held(flags[layer]))
+        .max_by_key(|&layer| (flags[layer].count_ones(), layer == first))
+}
+
+fn remap_scroll_event(layer: usize, event: GestureEvent) -> GestureEvent {
+    use GestureEvent::*;
+    match (layer, event) {
+        (1, ScrollUp) => SecondaryScrollUp,
+        (1, ScrollDown) => SecondaryScrollDown,
+        (2, ScrollUp) => HorizontalScrollRight,
+        (2, ScrollDown) => HorizontalScrollLeft,
+        (3, ScrollUp) => SecondaryHorizontalScrollRight,
+        (3, ScrollDown) => SecondaryHorizontalScrollLeft,
+        (_, event) => event,
+    }
 }
 
 fn scroll_modifiers_held(flags: u8) -> bool {
@@ -833,8 +883,6 @@ unsafe extern "system" fn gesture_mouse_hook_proc(
         if let Some(axis) = axis {
             let mouse_struct = &*(lparam.0 as *const MSLLHOOKSTRUCT);
             let delta = (mouse_struct.mouseData >> 16) as i16 as i32;
-            let modifier_flags = SCROLL_MODIFIER_FLAGS.load(std::sync::atomic::Ordering::Relaxed);
-            let mods_held = axis == WheelAxis::Vertical && scroll_modifiers_held(modifier_flags);
             let swipe_candidate = wheel_swipe_candidate(
                 mouse_struct.flags,
                 RAW_GESTURES_ACTIVE.load(Ordering::Acquire),
@@ -843,7 +891,18 @@ unsafe extern "system" fn gesture_mouse_hook_proc(
 
             let mut state_guard = GESTURE_STATE.lock().unwrap_or_else(recover_poisoned_mutex);
             if let Some(state) = state_guard.as_mut() {
-                let result = state.engine.process(WheelGestureInput {
+                let modifiers = SCROLL_MODIFIER_FLAGS.load(Ordering::Relaxed).to_le_bytes();
+                let first = if axis == WheelAxis::Vertical { 0 } else { 2 };
+                let layer =
+                    if axis == WheelAxis::Vertical || mouse_struct.flags & LLMHF_INJECTED == 0 {
+                        select_scroll_layer(modifiers, first, scroll_modifiers_held)
+                    } else {
+                        None
+                    };
+                let mods_held = layer.is_some();
+                let index = layer.unwrap_or_default();
+                let modifier_flags = layer.map_or(0, |layer| modifiers[layer]);
+                let mut result = state.engines[index].process(WheelGestureInput {
                     now_ms: state.started_at.elapsed().as_millis(),
                     axis,
                     delta,
@@ -851,6 +910,7 @@ unsafe extern "system" fn gesture_mouse_hook_proc(
                     mods_held,
                     swipe_candidate,
                 });
+                result.event = result.event.map(|event| remap_scroll_event(index, event));
 
                 emit_wheel_diagnostics(
                     axis,
@@ -910,6 +970,9 @@ unsafe extern "system" fn gesture_mouse_hook_proc(
                     send_gesture_event(event);
                 }
                 if result.consume {
+                    if modifier_flags == 0x08 {
+                        crate::keyboard_hook::mark_win_scroll_used();
+                    }
                     return windows::Win32::Foundation::LRESULT(1);
                 }
             }
@@ -922,6 +985,24 @@ unsafe extern "system" fn gesture_mouse_hook_proc(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wheel_layers_choose_the_most_specific_chord_on_the_current_axis() {
+        let flags = [0x08, 0x09, 0, 0x02];
+        let holding = |held| move |required| held & required == required;
+        assert_eq!(select_scroll_layer(flags, 0, holding(0x0b)), Some(1));
+        assert_eq!(select_scroll_layer(flags, 0, holding(0x08)), Some(0));
+        assert_eq!(select_scroll_layer(flags, 2, holding(0x08)), None);
+        assert_eq!(select_scroll_layer(flags, 2, holding(0x0b)), Some(3));
+        assert_eq!(
+            select_scroll_layer([0x08, 0x08, 0, 0], 0, holding(0x08)),
+            Some(0)
+        );
+        assert_eq!(
+            remap_scroll_event(3, GestureEvent::ScrollDown),
+            GestureEvent::SecondaryHorizontalScrollLeft
+        );
+    }
 
     #[test]
     fn scroll_modifier_parsing_preserves_fallback_and_supports_off() {
