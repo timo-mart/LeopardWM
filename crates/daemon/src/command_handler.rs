@@ -1220,17 +1220,13 @@ impl AppState {
         let Some((x, y)) = leopardwm_platform_win32::get_cursor_pos() else {
             return IpcResponse::error("Failed to get mouse cursor position");
         };
-        let Some(target) = self
-            .monitors
-            .values()
-            .find(|monitor| monitor.contains_point(x, y))
-        else {
+        let Some(target_id) = self.monitor_id_at_point(x, y) else {
             return IpcResponse::error("Mouse cursor is not on a managed monitor");
         };
-        if target.id == self.focused_monitor {
+        if target_id == self.focused_monitor {
             return IpcResponse::Ok;
         }
-        self.focus_monitor_by_id(target.id, "under cursor")
+        self.focus_monitor_by_id(target_id, "under cursor")
     }
 
     fn focus_monitor_by_id(&mut self, target_id: MonitorId, source: &str) -> IpcResponse {
