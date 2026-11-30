@@ -280,6 +280,13 @@ pub(crate) fn apply_reconciled_geometry(
 }
 
 impl AppState {
+    pub(crate) fn monitor_id_at_point(&self, x: i32, y: i32) -> Option<MonitorId> {
+        self.monitors
+            .values()
+            .find(|monitor| monitor.contains_point(x, y))
+            .map(|monitor| monitor.id)
+    }
+
     pub(crate) fn restore_stashed_monitor_layout(
         &mut self,
         monitor: &MonitorInfo,

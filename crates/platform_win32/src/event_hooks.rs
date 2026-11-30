@@ -85,6 +85,8 @@ pub enum WindowEvent {
     /// taskbar, a popup, etc.). Cancels any pending focus-follows-mouse focus
     /// so a debounced focus doesn't fire on a window the cursor has left.
     MouseLeftManaged,
+    /// Primary-button press on the Windows desktop shell.
+    DesktopClicked { x: i32, y: i32 },
     /// A window's title text changed. The daemon refreshes the tab
     /// strip overlay so tab labels stay in sync with the underlying
     /// window's title without waiting for the next layout-changing
