@@ -556,6 +556,21 @@ impl AppState {
                 .unwrap_or_else(|| target_row_for_cursor(workspace, viewport, cursor_y));
             let column_bounds =
                 column_bounds_from_placements_for_row(workspace, viewport, target_row);
+            if strip_hit.is_none()
+                && self.drag_state.as_ref().is_some_and(|drag| drag.is_tiled)
+                && cursor_x >= viewport.x
+                && cursor_x < viewport.x.saturating_add(viewport.width)
+                && gap_insertion_target(
+                    &column_bounds,
+                    cursor_x,
+                    workspace.gap(),
+                    self.config.behavior.drag_column_gap_threshold_px.min(128),
+                )
+                .is_some()
+            {
+                self.preview_column_gap(hwnd, cursor_x, target_monitor_id, target_row);
+                return;
+            }
             let (live_target_col, is_new_column) = match strip_hit {
                 Some(hit) => (hit.column_idx, false),
                 None => match compute_target_column_index(&column_bounds, cursor_x) {
@@ -947,6 +962,68 @@ impl AppState {
     }
 
     /// Reorder the dragged window to the cursor's slot within its own column.
+    fn preview_column_gap(&mut self, hwnd: u64, cursor_x: i32, monitor: MonitorId, row: usize) {
+        let transition = self
+            .drag_state
+            .as_ref()
+            .filter(|drag| drag.preview_mode == DragPreviewMode::Body)
+            .map(|_| self.snapshot_layout());
+        if let Some(mut snapshot) = transition {
+            if self.clear_drag_placeholder() {
+                snapshot.remove(&hwnd);
+                snapshot.remove(&DRAG_PLACEHOLDER_HWND);
+                self.start_layout_transition(snapshot);
+                if let Err(error) = self.apply_layout() {
+                    warn!("Failed to clear the column merge preview: {}", error);
+                }
+            }
+        }
+        let viewport = self.layout_viewport(monitor);
+        let workspace = &self.workspaces[&monitor][self.active_workspace_idx(monitor)];
+        let bounds = column_bounds_from_placements_for_row(workspace, viewport, row);
+        let gap = workspace.gap();
+        let insert_index = gap_insertion_target(
+            &bounds,
+            cursor_x,
+            gap,
+            self.config.behavior.drag_column_gap_threshold_px.min(128),
+        )
+        .unwrap_or_else(|| compute_insertion_index(&bounds, cursor_x));
+        let hint_x = if bounds.is_empty() {
+            cursor_x
+        } else {
+            compute_insertion_hint_x(&bounds, insert_index, gap)
+        };
+        let row_rect = workspace
+            .row_rects(viewport)
+            .get(row)
+            .copied()
+            .unwrap_or(viewport);
+        if let Some(drag) = self.drag_state.as_mut() {
+            drag.preview_mode = DragPreviewMode::ColumnGap;
+            drag.current_row_index = row;
+            drag.target_column_peers.clear();
+            drag.last_drop_target = Some(DropTarget {
+                monitor,
+                target_row: row,
+                insert_index,
+                window_slot: None,
+            });
+            let width = drag
+                .source_column_width
+                .unwrap_or(viewport.width / 2)
+                .clamp(1, viewport.width.max(1));
+            self.pending_drag_hint = Some(DragHintAction::ShowGhost {
+                rect: Rect::new(
+                    hint_x.saturating_sub(width / 2),
+                    row_rect.y,
+                    width,
+                    row_rect.height,
+                ),
+            });
+        }
+    }
+
     fn merge_reorder_same_column(
         &mut self,
         hwnd: u64,
@@ -1392,6 +1469,13 @@ impl AppState {
             return;
         }
 
+        let preserve_maximized = is_new_column
+            && !already_removed
+            && self
+                .workspaces
+                .get(&source_monitor)
+                .and_then(|workspaces| workspaces.get(src_ws_idx))
+                .is_some_and(|workspace| is_single_maximized_column(workspace, hwnd));
         // Snapshot AFTER all early returns, right before structural changes.
         let snapshot = self.snapshot_layout();
 
@@ -1496,6 +1580,9 @@ impl AppState {
             // in Tabbed columns.
             if let Err(e) = workspace.focus_window(hwnd) {
                 debug!("Failed to focus merged window {}: {}", hwnd, e);
+            }
+            if preserve_maximized {
+                workspace.maximize_focused_column(target_viewport.width);
             }
             if target_monitor == source_monitor
                 && tgt_mut_idx == src_ws_idx
@@ -1811,6 +1898,10 @@ impl AppState {
             return;
         }
 
+        let preserve_maximized = source_monitor != target_monitor
+            && self.workspaces[&source_monitor][src_idx].rows()[src_row].maximized_column_index()
+                == Some(col_idx);
+
         // Remove column from source workspace.
         let column = match self
             .workspaces
@@ -1862,6 +1953,9 @@ impl AppState {
             }
             if target_monitor == source_monitor && tgt_idx == src_idx && target_row != src_row {
                 target_ws.reconcile_scroll_bounds(target_viewport.width);
+            }
+            if preserve_maximized {
+                target_ws.maximize_focused_column(target_viewport.width);
             }
             target_ws.ensure_focused_visible_animated(target_viewport.width);
         }
@@ -2021,6 +2115,35 @@ fn compute_insertion_hint_x(bounds: &[ColumnBound], insert_index: usize, gap: i3
         (Some(p), None) => p.screen_right + gap / 2,
         _ => bounds[0].screen_left - gap / 2,
     }
+}
+
+fn gap_insertion_target(bounds: &[ColumnBound], x: i32, gap: i32, radius: u32) -> Option<usize> {
+    let Some(last) = bounds.last() else {
+        return None;
+    };
+    bounds
+        .iter()
+        .map(|bound| bound.column_index)
+        .chain(std::iter::once(last.column_index + 1))
+        .map(|index| {
+            (
+                index,
+                x.abs_diff(compute_insertion_hint_x(bounds, index, gap)),
+            )
+        })
+        .min_by_key(|&(_, distance)| distance)
+        .filter(|&(_, distance)| distance <= radius)
+        .map(|(index, _)| index)
+}
+
+fn is_single_maximized_column(workspace: &leopardwm_core_layout::Workspace, hwnd: u64) -> bool {
+    workspace
+        .find_window_location_rc(hwnd)
+        .is_some_and(|(row, column, _)| {
+            let row = &workspace.rows()[row];
+            row.maximized_column_index() == Some(column)
+                && row.column(column).is_some_and(|column| column.len() == 1)
+        })
 }
 
 /// Find which column the cursor is directly over (not between columns).

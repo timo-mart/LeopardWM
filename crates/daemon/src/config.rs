@@ -795,6 +795,9 @@ pub struct BehaviorConfig {
     #[serde(default = "default_true")]
     pub focus_monitor_on_desktop_click: bool,
 
+    /// Radius around column gaps for standalone tiled window drops.
+    pub drag_column_gap_threshold_px: u32,
+
     #[serde(default = "default_focus_lock_modifier")]
     pub focus_lock_modifier: String,
 
@@ -937,6 +940,7 @@ impl Default for BehaviorConfig {
             keep_awake: false,
             focus_follows_mouse_delay_ms: default_focus_delay(),
             focus_monitor_on_desktop_click: true,
+            drag_column_gap_threshold_px: 12,
             focus_lock_modifier: default_focus_lock_modifier(),
             disable_snap_layouts: true,
             check_for_updates: true,
