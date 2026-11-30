@@ -73,6 +73,7 @@ pub(crate) fn command_may_move_focus(cmd: &IpcCommand) -> bool {
             | IpcCommand::MoveWindowToMonitorDown
             | IpcCommand::ScratchpadStash
             | IpcCommand::ScratchpadToggle
+            | IpcCommand::FocusMonitorAtCursor
     )
 }
 

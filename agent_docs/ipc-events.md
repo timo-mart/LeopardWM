@@ -44,6 +44,7 @@ Multi-row support is an additive v4 extension: `FocusRow` (`{"type":"focus_row",
 `Record` is an additive v4 extension: `{"type":"record","action":"start","timeout_secs":600}` starts capture, while `stop` and `status` need no timeout. The timeout defaults to 600 seconds and is clamped to 1–3600. Starting while active returns an error; stopping while idle succeeds. The `recording` response has optional `active` and `path` fields. Older clients map the response to `Unknown`, and older daemons do not support the command.
 `HealthInfo` (`status: "health_info"`) has an optional additive v4 `window_ops` field with daemon-lifetime window-operation totals and up to ten foreign call sites ranked by call count; older clients ignore it, and older daemons omit it.
 `HealthInfo` has an optional additive v4 `motion` field with the daemon's applied Windows animation effects setting, combined battery-or-power-saver flag, Reduce motion on battery preference, and resulting reduced flag; older clients ignore it and older daemons omit it.
+`FocusMonitorAtCursor` is an additive v4 command (`{"type":"focus_monitor_at_cursor"}`). It focuses the managed monitor containing the pointer.
 See [the hotkey query contract](shortcut-guide.md#ipc-contract) for ordering,
 collision resolution, and the distinction between configuration and runtime
 registration health.
