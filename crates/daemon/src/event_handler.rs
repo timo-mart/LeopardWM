@@ -425,6 +425,71 @@ pub(crate) enum AdmitOutcome {
     InsertFailed,
 }
 
+fn geometry_indicates_resize(start: Rect, current: Rect) -> bool {
+    fn axis_resized(start: i32, size: i32, current: i32, current_size: i32) -> bool {
+        let origin_delta = i64::from(current) - i64::from(start);
+        let size_delta = i64::from(current_size) - i64::from(size);
+        size_delta.abs() > 1
+            && (origin_delta.abs() <= 2
+                || (origin_delta + size_delta).abs() <= 2
+                || (2 * origin_delta + size_delta).abs() <= 4)
+    }
+
+    axis_resized(start.x, start.width, current.x, current.width)
+        || axis_resized(start.y, start.height, current.y, current.height)
+}
+
+fn anchor_resize_preview(target: Rect, start: Rect, current: Rect) -> Rect {
+    fn origin(target: (i32, i32), start: (i32, i32), current: (i32, i32)) -> i32 {
+        let (current_origin, current_size) = current;
+        let size_delta = i64::from(current_size) - i64::from(start.1);
+        if size_delta.abs() <= 1 {
+            return target.0;
+        }
+        let leading = i64::from(current_origin) - i64::from(start.0);
+        let trailing = (leading + size_delta).abs();
+        let delta = current_size.saturating_sub(target.1);
+        let offset = if leading.abs() > trailing + 1 {
+            delta
+        } else if trailing > leading.abs() + 1 {
+            0
+        } else {
+            delta / 2
+        };
+        current_origin.saturating_add(offset)
+    }
+
+    Rect::new(
+        origin(
+            (target.x, target.width),
+            (start.x, start.width),
+            (current.x, current.width),
+        ),
+        origin(
+            (target.y, target.height),
+            (start.y, start.height),
+            (current.y, current.height),
+        ),
+        target.width,
+        target.height,
+    )
+}
+
+#[cfg(test)]
+#[test]
+fn resize_geometry_preserves_the_fixed_edge_or_center() {
+    let start = Rect::new(100, 100, 600, 700);
+    let target = Rect::new(50, 100, 800, 700);
+    let left_drag = Rect::new(0, 100, 700, 700);
+    let symmetric_drag = Rect::new(50, 100, 700, 700);
+    let ordinary_move = Rect::new(300, 200, 600, 700);
+    assert!(geometry_indicates_resize(start, left_drag));
+    assert!(geometry_indicates_resize(start, symmetric_drag));
+    assert!(!geometry_indicates_resize(start, ordinary_move));
+    assert_eq!(anchor_resize_preview(target, start, left_drag).x, -100);
+    assert_eq!(anchor_resize_preview(target, start, symmetric_drag).x, 0);
+}
+
 impl AppState {
     pub(crate) fn has_pending_uncloak_retry(&mut self, hwnd: u64) -> bool {
         if self
@@ -3158,6 +3223,7 @@ impl AppState {
             return false;
         }
         self.resize_hwnd = None;
+        self.resize_start_rect = None;
         self.clear_resize_preview_state();
         true
     }
@@ -3209,6 +3275,9 @@ impl AppState {
         start_capture: Option<leopardwm_platform_win32::MoveStartCapture>,
     ) {
         debug!("User started dragging/resizing window {}", hwnd);
+        let start_visible_rect = start_capture
+            .map(|capture| capture.rect)
+            .or_else(|| leopardwm_platform_win32::get_window_visible_rect(hwnd));
 
         // Distinguish resize (border drag) from move (title bar drag).
         // Only create drag state for moves — resizes should not trigger
@@ -3216,6 +3285,7 @@ impl AppState {
         if leopardwm_platform_win32::is_cursor_on_resize_border(hwnd) {
             debug!("Detected resize (not move) for window {}, tracking", hwnd);
             self.resize_hwnd = Some(hwnd);
+            self.resize_start_rect = start_visible_rect;
             return;
         }
 
@@ -3272,7 +3342,7 @@ impl AppState {
             hwnd,
             is_tiled,
             drop_toggled: false,
-            start_visible_rect: start_capture.map(|capture| capture.rect),
+            start_visible_rect,
             source_monitor,
             source_workspace_idx: source_ws_idx,
             source_row,
@@ -3307,6 +3377,33 @@ impl AppState {
         leopardwm_platform_win32::set_dwm_transitions_disabled(hwnd, true);
     }
 
+    fn promote_resize_from_drag(&mut self, hwnd: u64) {
+        let Some(drag) = self
+            .drag_state
+            .as_ref()
+            .filter(|drag| drag.hwnd == hwnd && drag.is_tiled && !drag.drop_toggled)
+        else {
+            return;
+        };
+        let Some(start) = drag.start_visible_rect else {
+            return;
+        };
+        let Some(current) = leopardwm_platform_win32::get_window_visible_rect(hwnd) else {
+            return;
+        };
+        if !geometry_indicates_resize(start, current) {
+            return;
+        }
+
+        let drag = self.drag_state.take().unwrap();
+        leopardwm_platform_win32::disarm_drag_float();
+        self.clear_drag_placeholder();
+        self.restore_removed_drag_source(&drag);
+        self.pending_drag_hint = Some(crate::state::DragHintAction::Hide);
+        self.resize_hwnd = Some(hwnd);
+        self.resize_start_rect = Some(start);
+    }
+
     fn on_move_size_end(&mut self, hwnd: u64) {
         debug!("User finished dragging/resizing window {}", hwnd);
 
@@ -3320,11 +3417,13 @@ impl AppState {
         // triggers a real layout change.
         self.last_placed_layout_rects.remove(&hwnd);
 
+        self.promote_resize_from_drag(hwnd);
         if self.resize_hwnd == Some(hwnd) {
             if self.drag_state.is_none() {
                 leopardwm_platform_win32::disarm_drag_float();
             }
             self.resize_hwnd = None;
+            self.resize_start_rect = None;
             self.handle_resize_complete(hwnd);
             // Restore DWM transitions on this early-return path so they cannot
             // stay suppressed for the rest of the window's lifetime.
@@ -3927,6 +4026,7 @@ impl AppState {
             }
             return;
         }
+        self.promote_resize_from_drag(hwnd);
         if self.resize_hwnd == Some(hwnd) {
             let is_floating = self
                 .find_window_workspace(hwnd)
@@ -4469,6 +4569,10 @@ impl AppState {
             return;
         };
 
+        let target_rect = self.resize_start_rect.map_or(target_rect, |start| {
+            anchor_resize_preview(target_rect, start, visible_rect)
+        });
+
         if self.resize_preview_target == Some(target_rect) {
             // Target unchanged — if animation thread is driving the overlay, let it.
             if !self
@@ -4563,7 +4667,7 @@ impl AppState {
                     );
                 }
 
-                ws.ensure_focused_visible_animated(viewport_width);
+                ws.ensure_column_visible_animated(row_idx, col_idx, viewport_width);
 
                 let width = ws
                     .column_for_row(row_idx, col_idx)

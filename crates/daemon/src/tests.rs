@@ -4081,6 +4081,28 @@ fn test_safe_drag_band_geometry_and_lower_boundary() {
 }
 
 #[test]
+fn tiled_gap_preview_extracts_one_window_without_a_placeholder() {
+    let mut state = safe_band_drag_fixture();
+    let stable = state.snapshot_layout();
+    let target = stable[&200];
+    let width = state.focused_workspace().unwrap().gap();
+    let gap_x = target.x - width / 2;
+
+    state.update_drag_hint_at(100, gap_x, target.y + target.height / 2, 1, false);
+
+    assert_eq!(state.snapshot_layout(), stable);
+    let drag = state.drag_state.take().unwrap();
+    assert_eq!(drag.preview_mode, crate::state::DragPreviewMode::ColumnGap);
+    assert_eq!(drag.last_drop_target.unwrap().window_slot, None);
+    state.finalize_drag_merge(100, &drag, 1, &stable[&100]);
+    let workspace = state.focused_workspace().unwrap();
+    let (row, column, _) = workspace.find_window_location_rc(100).unwrap();
+    assert_eq!(workspace.columns_for_row(row)[column].windows(), &[100]);
+    assert!(workspace.contains_window(200));
+    assert!(!workspace.contains_window(DRAG_PLACEHOLDER_HWND));
+}
+
+#[test]
 fn test_safe_drag_band_preview_transitions_and_restores() {
     let mut state = safe_band_drag_fixture();
     let stable = state.snapshot_layout();

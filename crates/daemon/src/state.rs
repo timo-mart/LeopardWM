@@ -17,6 +17,7 @@ pub(crate) enum DragPreviewMode {
     None,
     Body,
     SafeBand,
+    ColumnGap,
 }
 
 #[derive(Clone)]
@@ -589,6 +590,7 @@ pub(crate) struct AppState {
     /// Set on MoveSizeStart when cursor is on resize border, cleared on MoveSizeEnd.
     /// While set, layout snap-back is suppressed to prevent jitter.
     pub(crate) resize_hwnd: Option<u64>,
+    pub(crate) resize_start_rect: Option<Rect>,
     pub(crate) last_resize_hint_update: Option<std::time::Instant>,
     pub(crate) resize_preview_target: Option<Rect>,
     pub(crate) resize_preview_display_rect: Option<Rect>,
@@ -1170,6 +1172,7 @@ impl AppState {
             display_change_needs_full: false,
             drag_state: None,
             resize_hwnd: None,
+            resize_start_rect: None,
             last_resize_hint_update: None,
             resize_preview_target: None,
             resize_preview_display_rect: None,
