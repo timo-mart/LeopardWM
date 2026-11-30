@@ -3942,9 +3942,12 @@ mod tests {
         ws.cycle_width_up(&presets, 1000);
         assert_eq!(
             ws.columns()[0].width(),
-            467,
-            "no upward preset above the effective width"
+            980,
+            "full width is above the effective width"
         );
+        assert!(!ws.toggle_maximize_column(1000));
+        assert_eq!(ws.columns()[0].width(), 467);
+        ws.cycle_width_up(&presets, 1000);
         ws.cycle_width_down(&presets, 1000);
         assert_eq!(ws.columns()[0].width(), 732);
         assert_eq!(ws.effective_column_width(&ws.columns()[0]), 842);
@@ -5678,14 +5681,15 @@ mod tests {
     }
 
     #[test]
-    fn test_cycle_width_at_max_noop() {
-        let mut ws = Workspace::with_gaps(0, 0);
-        let w = (1920.0_f64 * 0.667).round() as i32;
-        ws.insert_window(1, Some(w)).unwrap();
-        let presets = vec![0.333, 0.5, 0.667];
-
+    fn test_cycle_width_reaches_full_width_and_restores_exact_requested_width() {
+        let mut ws = Workspace::with_gaps(8, 10);
+        ws.insert_window(1, Some(1263)).unwrap();
+        let presets = [0.333, 0.5, 0.667];
         ws.cycle_width_up(&presets, 1920);
-        assert_eq!(ws.columns()[0].width(), w);
+        assert_eq!(ws.columns()[0].width(), ws.visible_width(1920));
+        ws.cycle_width_up(&presets, 1920);
+        assert!(!ws.toggle_maximize_column(1920));
+        assert_eq!(ws.columns()[0].width(), 1263);
     }
 
     #[test]
@@ -7052,6 +7056,7 @@ mod tests {
         ws.set_row_layout(&[1.0]);
         assert_eq!(ws.row_count(), 1);
         assert_eq!(ws.rows()[0].columns()[1].width(), 1920);
+        ws.focus_window(2).unwrap();
         assert!(!ws.toggle_maximize_column(1920));
         assert_eq!(ws.rows()[0].columns()[1].width(), 500);
 
@@ -7065,6 +7070,7 @@ mod tests {
         ws.set_row_layout(&[1.0]);
         assert_eq!(ws.rows()[0].columns()[0].width(), 1920);
         assert_eq!(ws.rows()[0].columns()[1].width(), 500);
+        ws.focus_window(1).unwrap();
         assert!(!ws.toggle_maximize_column(1920));
         assert_eq!(ws.rows()[0].columns()[0].width(), 400);
     }
