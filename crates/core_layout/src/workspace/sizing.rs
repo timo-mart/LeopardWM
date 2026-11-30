@@ -755,10 +755,10 @@ impl Workspace {
         height: i32,
         viewport: Rect,
     ) -> Option<Rect> {
-        self.find_window_location_rc(window_id)?;
+        let (row, column, _) = self.find_window_location_rc(window_id)?;
         let mut preview = self.clone();
         preview.resize_free(window_id, width, height, viewport);
-        preview.ensure_focused_visible_animated(viewport.width);
+        preview.ensure_column_visible_animated(row, column, viewport.width);
         preview.stop_animation();
         preview
             .compute_placements(viewport)
@@ -808,7 +808,7 @@ impl Workspace {
         height_presets: &[f64],
         viewport: Rect,
     ) -> Option<Rect> {
-        self.find_window_location_rc(window_id)?;
+        let (row, column, _) = self.find_window_location_rc(window_id)?;
         let mut preview = self.clone();
         preview.resize_snap(
             window_id,
@@ -818,7 +818,7 @@ impl Workspace {
             height_presets,
             viewport,
         );
-        preview.ensure_focused_visible_animated(viewport.width);
+        preview.ensure_column_visible_animated(row, column, viewport.width);
         preview.stop_animation();
         preview
             .compute_placements(viewport)

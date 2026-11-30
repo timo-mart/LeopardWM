@@ -223,14 +223,26 @@ impl Workspace {
         let Some(row) = self.rows.get(row_idx) else {
             return;
         };
+        self.ensure_column_visible_for_row(row_idx, row.focused_column, viewport_width);
+    }
+
+    fn ensure_column_visible_for_row(
+        &mut self,
+        row_idx: usize,
+        col_idx: usize,
+        viewport_width: i32,
+    ) {
+        let Some(row) = self.rows.get(row_idx) else {
+            return;
+        };
         if row.columns.is_empty() {
             return;
         }
 
-        let Some(col) = row.columns.get(row.focused_column) else {
+        let Some(col) = row.columns.get(col_idx) else {
             return;
         };
-        let col_x = self.column_x_for_row(row_idx, row.focused_column);
+        let col_x = self.column_x_for_row(row_idx, col_idx);
         let col_width = self.effective_column_width(col);
         let vis_w = self.visible_width(viewport_width);
 
@@ -1089,32 +1101,37 @@ impl Workspace {
 
     /// Ensure the focused column is visible with animation on the focused row.
     pub fn ensure_focused_visible_animated(&mut self, viewport_width: i32) {
+        let row = self.focused_row;
+        let column = self.rows[row].focused_column;
+        self.ensure_column_visible_animated(row, column, viewport_width);
+    }
+
+    pub fn ensure_column_visible_animated(
+        &mut self,
+        row_idx: usize,
+        col_idx: usize,
+        viewport_width: i32,
+    ) {
         if self.reduce_motion {
             self.stop_animation();
-            self.ensure_focused_visible(viewport_width);
+            self.ensure_column_visible_for_row(row_idx, col_idx, viewport_width);
             return;
         }
-        let fr = self.focused_row;
-        let Some(row) = self.rows.get(fr) else {
+        let Some(column) = self.column_for_row(row_idx, col_idx) else {
             return;
         };
-        if row.columns.is_empty() {
-            return;
-        }
-
-        let Some((col_x, col_width)) = self.focused_column_bounds() else {
-            return;
-        };
+        let col_x = self.column_x_for_row(row_idx, col_idx);
+        let col_width = self.effective_column_width(column);
 
         let vis_w = self.visible_width(viewport_width);
         let target_offset = if self.should_center(col_width, vis_w) {
             let col_center = col_x.saturating_add(col_width / 2);
             (col_center.saturating_sub(vis_w / 2)) as f64
         } else {
-            let current = self.rows[fr]
+            let current = self.rows[row_idx]
                 .active_animation
                 .as_ref()
-                .map_or(self.rows[fr].scroll_offset, |anim| anim.target());
+                .map_or(self.rows[row_idx].scroll_offset, |anim| anim.target());
             let scroll_left = current.round() as i32;
             let scroll_right = scroll_left.saturating_add(vis_w);
             let col_right = col_x.saturating_add(col_width);
@@ -1124,7 +1141,7 @@ impl Workspace {
             } else if col_right > scroll_right {
                 col_right.saturating_sub(vis_w) as f64
             } else {
-                let max_scroll = (self.total_width_for_row(fr) - vis_w).max(0) as f64;
+                let max_scroll = (self.total_width_for_row(row_idx) - vis_w).max(0) as f64;
                 if current < -0.5 && !self.center_past_edges {
                     0.0
                 } else if current > max_scroll + 0.5 {
@@ -1137,20 +1154,20 @@ impl Workspace {
             }
         };
 
-        let max_scroll = (self.total_width_for_row(fr) - vis_w).max(0) as f64;
+        let max_scroll = (self.total_width_for_row(row_idx) - vis_w).max(0) as f64;
         let min_scroll = if self.center_past_edges {
             f64::NEG_INFINITY
         } else {
             0.0
         };
         let target = self.clamp_scroll_offset_for_row(
-            fr,
+            row_idx,
             target_offset,
             viewport_width,
             min_scroll,
             max_scroll,
         );
-        self.animate_scroll_to_for_row(fr, target, None, None);
+        self.animate_scroll_to_for_row(row_idx, target, None, None);
     }
 
     /// Center the focused column in the viewport with animation.
