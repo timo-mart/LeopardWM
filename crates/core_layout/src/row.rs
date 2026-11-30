@@ -100,7 +100,7 @@ impl WorkspaceRow {
         self.columns.get(index)
     }
 
-    pub(crate) fn maximized_column_index(&self) -> Option<usize> {
+    pub fn maximized_column_index(&self) -> Option<usize> {
         let state = self.maximized_column.as_ref()?;
         self.columns
             .iter()
