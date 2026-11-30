@@ -143,6 +143,7 @@ fn is_focus_navigation(cmd: &IpcCommand) -> bool {
             | FocusMonitorRight
             | FocusMonitorUp
             | FocusMonitorDown
+            | FocusMonitorAtCursor
             | MoveWindowToMonitorLeft
             | MoveWindowToMonitorRight
             | MoveWindowToMonitorUp
@@ -883,12 +884,11 @@ impl AppState {
             IpcCommand::FocusMonitorRight => self.focus_monitor(cross_selector.unwrap_or(monitor_to_right), "right"),
             IpcCommand::FocusMonitorUp => self.focus_monitor(monitor_above, "up"),
             IpcCommand::FocusMonitorDown => self.focus_monitor(monitor_below, "down"),
+            IpcCommand::FocusMonitorAtCursor => self.focus_monitor_at_cursor(),
             IpcCommand::MoveWindowToMonitorLeft => self.dispatch_horizontal_monitor_move(cross_selector, false),
             IpcCommand::MoveWindowToMonitorRight => self.dispatch_horizontal_monitor_move(cross_selector, true),
             IpcCommand::MoveWindowToMonitorUp => self.move_to_monitor(None, monitor_above, "up"),
-            IpcCommand::MoveWindowToMonitorDown => {
-                self.move_to_monitor(None, monitor_below, "down")
-            }
+            IpcCommand::MoveWindowToMonitorDown => self.move_to_monitor(None, monitor_below, "down"),
             IpcCommand::Resize { delta } => {
                 self.execute_workspace_command(true, false, |ws, vw| {
                     ws.resize_focused_column(delta);
@@ -1209,16 +1209,37 @@ impl AppState {
     ) -> IpcResponse {
         let monitors: Vec<_> = self.monitors.values().cloned().collect();
         if let Some(target) = select(&monitors, self.focused_monitor) {
-            let target_id = target.id;
-            self.focused_monitor = target_id;
-            info!("Focused monitor {} -> {}", dir, target_id);
-            if let Err(e) = self.apply_layout() {
-                return IpcResponse::error(format!("Failed to apply layout: {}", e));
-            }
-            self.sync_foreground_window();
+            return self.focus_monitor_by_id(target.id, dir);
         } else {
             info!("No monitor {}", dir);
         }
+        IpcResponse::Ok
+    }
+
+    fn focus_monitor_at_cursor(&mut self) -> IpcResponse {
+        let Some((x, y)) = leopardwm_platform_win32::get_cursor_pos() else {
+            return IpcResponse::error("Failed to get mouse cursor position");
+        };
+        let Some(target) = self
+            .monitors
+            .values()
+            .find(|monitor| monitor.contains_point(x, y))
+        else {
+            return IpcResponse::error("Mouse cursor is not on a managed monitor");
+        };
+        if target.id == self.focused_monitor {
+            return IpcResponse::Ok;
+        }
+        self.focus_monitor_by_id(target.id, "under cursor")
+    }
+
+    fn focus_monitor_by_id(&mut self, target_id: MonitorId, source: &str) -> IpcResponse {
+        self.focused_monitor = target_id;
+        info!("Focused monitor {} -> {}", source, target_id);
+        if let Err(e) = self.apply_layout() {
+            return IpcResponse::error(format!("Failed to apply layout: {}", e));
+        }
+        self.sync_foreground_window();
         IpcResponse::Ok
     }
 
