@@ -1771,6 +1771,14 @@ impl AppState {
 
             // Capture source column info BEFORE any removals.
             let src_ws_idx = drag.source_workspace_idx;
+            let preserve_maximized = !was_in_existing_column
+                && !drag.removed_from_source
+                && source_monitor != target_monitor
+                && self
+                    .workspaces
+                    .get(&source_monitor)
+                    .and_then(|workspaces| workspaces.get(src_ws_idx))
+                    .is_some_and(|workspace| is_single_maximized_column(workspace, hwnd));
             let src_info = if !drag.removed_from_source && target_monitor == source_monitor {
                 self.workspaces
                     .get(&source_monitor)
@@ -1894,6 +1902,9 @@ impl AppState {
                     .get(&target_monitor)
                     .map(|m| m.work_area.width)
                     .unwrap_or(FALLBACK_VIEWPORT_WIDTH);
+                if preserve_maximized {
+                    ws.maximize_focused_column(vw);
+                }
                 if target_monitor == source_monitor
                     && tgt_idx == src_ws_idx
                     && ws.find_window_location_rc(hwnd).is_some_and(|(row, _, _)| {
@@ -2386,9 +2397,7 @@ fn compute_insertion_hint_x(bounds: &[ColumnBound], insert_index: usize, gap: i3
 }
 
 fn gap_insertion_target(bounds: &[ColumnBound], x: i32, gap: i32, radius: u32) -> Option<usize> {
-    let Some(last) = bounds.last() else {
-        return None;
-    };
+    let last = bounds.last()?;
     bounds
         .iter()
         .map(|bound| bound.column_index)
