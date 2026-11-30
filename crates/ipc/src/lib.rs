@@ -509,6 +509,8 @@ pub enum IpcCommand {
     FocusMonitorUp,
     /// Focus the monitor below.
     FocusMonitorDown,
+    /// Focus the monitor containing the mouse cursor
+    FocusMonitorAtCursor,
     /// Move the focused window to the monitor on the left.
     MoveWindowToMonitorLeft,
     /// Move the focused window to the monitor on the right.

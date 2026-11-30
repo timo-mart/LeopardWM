@@ -83,6 +83,7 @@ Move left/right and move-window directions nudge a focused floating window by `m
 | `lwm focus-monitor right` | Focus the monitor to the right. |
 | `lwm focus-monitor up` | Focus the monitor above. |
 | `lwm focus-monitor down` | Focus the monitor below. |
+| `lwm focus-monitor cursor` | Focus the monitor containing the mouse cursor. |
 | `lwm move-to-monitor` | Choose a monitor direction for the focused window. |
 | `lwm move-to-monitor left` | Move the focused window to the monitor on the left. |
 | `lwm move-to-monitor right` | Move the focused window to the monitor on the right. |

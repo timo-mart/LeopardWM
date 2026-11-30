@@ -61,6 +61,7 @@ pub(crate) fn command_may_move_focus(cmd: &IpcCommand) -> bool {
             | IpcCommand::FocusMonitorRight
             | IpcCommand::FocusMonitorUp
             | IpcCommand::FocusMonitorDown
+            | IpcCommand::FocusMonitorAtCursor
     )
 }
 
