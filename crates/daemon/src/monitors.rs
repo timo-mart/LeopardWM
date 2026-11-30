@@ -808,6 +808,7 @@ impl AppState {
             ));
         };
 
+        let target_viewport = self.viewport_width_for(target_monitor);
         let is_floating = source_workspace.is_floating(window_id);
         if is_floating {
             let rect = source_workspace
@@ -841,22 +842,51 @@ impl AppState {
                 .add_floating(window_id, translated_rect)
                 .map_err(|e| format!("Failed to add floating window to target: {}", e))?;
         } else {
+            let source_location = source_workspace.find_window_location_rc(window_id);
+            let (width, maximized) = source_location
+                .map(|(row, column, _)| {
+                    let row = &source_workspace.rows()[row];
+                    (
+                        row.column_restore_width(column),
+                        row.maximized_column_index() == Some(column),
+                    )
+                })
+                .unwrap_or_default();
+            let source_had_focus = source_workspace.focused_window() == Some(window_id);
             source_workspace
                 .remove_window(window_id)
                 .map_err(|e| format!("Failed to remove window: {}", e))?;
             target_workspace
-                .insert_window(window_id, None)
+                .insert_window(window_id, width)
                 .map_err(|e| format!("Failed to add window to target: {}", e))?;
-        }
-
-        let target_viewport = self.viewport_width_for(target_monitor);
-        if !is_floating {
+            if maximized {
+                target_workspace.maximize_focused_column(target_viewport);
+            }
+            let source_viewport = self.viewport_width_for(source_monitor);
+            source_workspace.reconcile_scroll_bounds(source_viewport);
+            if source_had_focus {
+                if let Some(previous) = self
+                    .tiled_focus_history
+                    .get(&(source_monitor, src_idx))
+                    .and_then(|history| {
+                        history.iter().rev().copied().find(|&window| {
+                            !source_workspace.is_minimized(window)
+                                && source_workspace.find_window_location_rc(window).is_some()
+                        })
+                    })
+                {
+                    let _ = source_workspace.focus_window(previous);
+                }
+                source_workspace.ensure_focused_visible_animated(source_viewport);
+            }
             target_workspace.ensure_focused_visible(target_viewport);
-            source_workspace.reconcile_scroll_bounds(self.viewport_width_for(source_monitor));
         }
 
         self.workspaces.get_mut(&source_monitor).unwrap()[src_idx] = source_workspace;
         self.workspaces.get_mut(&target_monitor).unwrap()[tgt_idx] = target_workspace;
+        if let Some(history) = self.tiled_focus_history.get_mut(&(source_monitor, src_idx)) {
+            history.retain(|&window| window != window_id);
+        }
         self.forget_stashed_windows(&[window_id]);
         self.focused_monitor = target_monitor;
         Ok(Some(window_id))
