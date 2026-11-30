@@ -97,6 +97,12 @@ If a subscriber falls more than 256 events behind (the broadcast capacity), the 
 
 The `events` field of `Subscribe` accepts any subset of filter names (comma-separated on the CLI). An empty set preserves the legacy kinds (`workspace`, `focused_window`, `layout`, `config`, `heartbeat`). Complete workspace state requires explicitly including `workspace_state`; it can be combined with legacy filters.
 
+The focused workspace's `layout_changed` frames also expose `focused_window`,
+`scroll_offset_px`, `visible_width_px`, `visible_height_px`, and `total_width_px`
+for the focused row, plus workspace-wide `floating_windows` and `sticky_windows`
+arrays. Use the complete workspace-state stream below for background membership
+changes, including moves between inactive workspaces.
+
 ## Complete workspace state
 
 This opt-in extension reuses `Subscribe`, `IpcEvent`, and the existing transport.

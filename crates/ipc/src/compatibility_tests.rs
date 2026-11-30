@@ -240,6 +240,7 @@ fn released_035_client_decodes_additive_rows_and_snapshot() {
         columns: vec![column],
         focused_row: 1,
         rows: rows.clone(),
+        details: crate::LayoutDetails::default(),
     };
     let old: OldEvent = serde_json::from_value(serde_json::to_value(&layout).unwrap()).unwrap();
     assert!(

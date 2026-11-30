@@ -308,6 +308,19 @@ pub struct RowSummary {
     pub scroll_offset: f64,
 }
 
+/// Focused-row viewport and workspace membership attached to a layout event.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LayoutDetails {
+    pub focused_window: Option<u64>,
+    pub scroll_offset_px: f64,
+    pub visible_width_px: i32,
+    pub visible_height_px: i32,
+    pub total_width_px: i32,
+    pub floating_windows: Vec<u64>,
+    pub sticky_windows: Vec<u64>,
+}
+
 /// Newline-delimited JSON events after `IpcResponse::Subscribed`; subsequent frames
 /// use `IpcEvent`'s `type` tag rather than `IpcResponse`'s `status` tag.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -357,6 +370,9 @@ pub enum IpcEvent {
         /// All rows in the workspace. An additive v4 extension.
         #[serde(default)]
         rows: Vec<RowSummary>,
+        /// Additive viewport and membership fields for compact layout clients.
+        #[serde(flatten)]
+        details: LayoutDetails,
     },
     /// Start of an atomic workspace-state snapshot transaction.
     WorkspaceSnapshotBegin {
@@ -1485,8 +1501,21 @@ mod tests {
             ],
             focused_row: 0,
             rows: vec![],
+            details: LayoutDetails {
+                focused_window: Some(100),
+                scroll_offset_px: 200.0,
+                visible_width_px: 1200,
+                visible_height_px: 900,
+                total_width_px: 1600,
+                floating_windows: vec![42],
+                sticky_windows: vec![42],
+            },
         };
         let json = serde_json::to_string(&ev).unwrap();
+        let wire: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(wire["focused_window"], 100);
+        assert_eq!(wire["scroll_offset_px"], 200.0);
+        assert_eq!(wire["sticky_windows"], serde_json::json!([42]));
         assert!(json.contains("layout_changed"));
         let ev2: IpcEvent = serde_json::from_str(&json).unwrap();
         assert_eq!(ev, ev2);
@@ -1506,6 +1535,7 @@ mod tests {
             }],
             focused_row: 0,
             rows: vec![],
+            details: LayoutDetails::default(),
         };
         let json = serde_json::to_string(&ev).unwrap();
         assert!(json.contains("\"mode\":{\"type\":\"tabbed\""));
@@ -1527,6 +1557,7 @@ mod tests {
                 mode: ColumnSummaryMode::Vertical,
             }],
             focused_row: 1,
+            details: LayoutDetails::default(),
             rows: vec![
                 RowSummary {
                     columns: vec![ColumnSummary {

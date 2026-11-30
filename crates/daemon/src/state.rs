@@ -1455,6 +1455,55 @@ impl AppState {
         self.last_broadcast_focused = Some((monitor, hwnd));
     }
 
+    pub(crate) fn focused_layout_event(&self) -> leopardwm_ipc::IpcEvent {
+        let monitor = self.focused_monitor;
+        let workspace = self.focused_workspace();
+        let focused_row = workspace.map_or(0, Workspace::focused_row);
+        let focused_column = workspace
+            .filter(|ws| !ws.columns().is_empty())
+            .map(Workspace::focused_column_index);
+        leopardwm_ipc::IpcEvent::LayoutChanged {
+            monitor: monitor as i64,
+            workspace_index: self.active_workspace_idx(monitor) as u8,
+            focused_column,
+            columns: self.focused_layout_columns(),
+            focused_row,
+            rows: self.focused_layout_rows(),
+            details: self.focused_layout_details(),
+        }
+    }
+
+    fn focused_layout_details(&self) -> leopardwm_ipc::LayoutDetails {
+        let Some(workspace) = self.focused_workspace() else {
+            return leopardwm_ipc::LayoutDetails::default();
+        };
+        let viewport = self.layout_viewport(self.focused_monitor);
+        let row = workspace.focused_row();
+        let visible_height_px = workspace
+            .row_rects(viewport)
+            .get(row)
+            .map_or(0, |rect| rect.height);
+        let mut floating_windows: Vec<_> =
+            workspace.floating_windows().iter().map(|w| w.id).collect();
+        floating_windows.sort_unstable();
+        let mut sticky_windows: Vec<_> = self
+            .sticky_windows
+            .iter()
+            .copied()
+            .filter(|&window| workspace.contains_window(window))
+            .collect();
+        sticky_windows.sort_unstable();
+        leopardwm_ipc::LayoutDetails {
+            focused_window: workspace.focused_window(),
+            scroll_offset_px: workspace.scroll_offset(),
+            visible_width_px: workspace.visible_width(viewport.width),
+            visible_height_px,
+            total_width_px: workspace.total_width_for_row(row),
+            floating_windows,
+            sticky_windows,
+        }
+    }
+
     /// Compute a cheap signature of the focused workspace's column
     /// structure for `LayoutChanged` dedup. Animation frames between two
     /// settled layouts produce the same signature, so the sender-side
@@ -1503,6 +1552,14 @@ impl AppState {
                 }
             }
         }
+        let details = self.focused_layout_details();
+        details.focused_window.hash(&mut hasher);
+        details.scroll_offset_px.to_bits().hash(&mut hasher);
+        details.visible_width_px.hash(&mut hasher);
+        details.visible_height_px.hash(&mut hasher);
+        details.total_width_px.hash(&mut hasher);
+        details.floating_windows.hash(&mut hasher);
+        details.sticky_windows.hash(&mut hasher);
         hasher.finish()
     }
 
