@@ -10,7 +10,7 @@ use crate::{
 };
 use leopardwm_core_layout::WindowId;
 use std::sync::{
-    atomic::{AtomicU32, AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
     mpsc,
 };
 use std::thread::JoinHandle;
@@ -18,9 +18,9 @@ use std::time::Duration;
 use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTONULL};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetMessageW, PeekMessageW, PostThreadMessageW,
+    CallNextHookEx, DispatchMessageW, GetClassNameW, GetMessageW, PeekMessageW, PostThreadMessageW,
     SetWindowsHookExW, UnhookWindowsHookEx, WindowFromPoint, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE,
-    WH_MOUSE_LL, WM_MOUSEMOVE, WM_USER,
+    WH_MOUSE_LL, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_USER,
 };
 
 static NEXT_HOVER_ID: AtomicU64 = AtomicU64::new(1);
@@ -28,7 +28,22 @@ static MOUSE_OWNER: HookOwner = HookOwner::new();
 static MOUSE_EVENT_SENDER: std::sync::Mutex<Option<mpsc::Sender<WindowEvent>>> =
     std::sync::Mutex::new(None);
 static FOCUS_LOCK_MODIFIER: AtomicU32 = AtomicU32::new(0);
+const LLMHF_INJECTED: u32 = 1;
 const WM_FOCUS_LOCK_MASK: u32 = WM_USER + 3;
+
+static FOCUS_ON_HOVER: AtomicBool = AtomicBool::new(false);
+static FOCUS_ON_DESKTOP_CLICK: AtomicBool = AtomicBool::new(false);
+
+pub fn set_mouse_focus_modes(hover: bool, desktop_click: bool) {
+    FOCUS_ON_HOVER.store(hover, Ordering::Relaxed);
+    FOCUS_ON_DESKTOP_CLICK.store(desktop_click, Ordering::Relaxed);
+    *CURRENT_MOUSE_WINDOW
+        .lock()
+        .unwrap_or_else(recover_poisoned_mutex) = None;
+    *CURRENT_OVER_MANAGED
+        .lock()
+        .unwrap_or_else(recover_poisoned_mutex) = false;
+}
 
 pub fn set_focus_lock_modifier(modifier: &str) {
     let vk = match modifier {
@@ -406,11 +421,45 @@ unsafe extern "system" fn mouse_ll_hook_proc(
 ) -> windows::Win32::Foundation::LRESULT {
     // ncode < 0: the hook must not process the event, just chain. A replaced
     // hook only chains.
-    if ncode < 0 || wparam.0 as u32 != WM_MOUSEMOVE || !MOUSE_OWNER.is_current() {
+    if ncode < 0 || !MOUSE_OWNER.is_current() {
         return CallNextHookEx(None, ncode, wparam, lparam);
     }
 
-    let mouse_struct = &*(lparam.0 as *const MSLLHOOKSTRUCT);
+    let message = wparam.0 as u32;
+    if message == WM_LBUTTONDOWN && FOCUS_ON_DESKTOP_CLICK.load(Ordering::Relaxed) {
+        let mouse = &*(lparam.0 as *const MSLLHOOKSTRUCT);
+        if mouse.flags & LLMHF_INJECTED == 0 {
+            let point = mouse.pt;
+            let root = normalize_to_root_window(WindowFromPoint(point));
+            let mut class = [0; 128];
+            let len = if root.is_invalid() {
+                0
+            } else {
+                GetClassNameW(root, &mut class)
+            };
+            if len > 0
+                && matches!(
+                    String::from_utf16_lossy(&class[..len as usize]).as_str(),
+                    "Progman" | "WorkerW"
+                )
+            {
+                let sender = MOUSE_EVENT_SENDER
+                    .lock()
+                    .unwrap_or_else(recover_poisoned_mutex);
+                if let Some(sender) = sender.as_ref() {
+                    let _ = sender.send(WindowEvent::DesktopClicked {
+                        x: point.x,
+                        y: point.y,
+                    });
+                }
+            }
+        }
+        return CallNextHookEx(None, ncode, wparam, lparam);
+      }
+      if message != WM_MOUSEMOVE || !FOCUS_ON_HOVER.load(Ordering::Relaxed) {
+          return CallNextHookEx(None, ncode, wparam, lparam);
+      }
+      let mouse_struct = &*(lparam.0 as *const MSLLHOOKSTRUCT);
     let point = mouse_struct.pt;
 
     let raw_hwnd = WindowFromPoint(point);

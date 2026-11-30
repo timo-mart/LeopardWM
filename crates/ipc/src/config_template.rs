@@ -103,6 +103,8 @@ focus_follows_mouse = false
 # new window to an inactive workspace (per-rule switch_to_workspace overrides).
 # switch_to_rule_workspace = false
 
+# focus_monitor_on_desktop_click = true
+
 # Keep the PC and display awake while LeopardWM runs
 # keep_awake = false
 

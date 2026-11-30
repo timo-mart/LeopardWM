@@ -659,7 +659,8 @@ impl AppState {
             | WindowEvent::WorkAreaChanged
             | WindowEvent::MouseEnterWindow(..)
             | WindowEvent::MouseEnterEmptyMonitor(..)
-            | WindowEvent::MouseLeftManaged => None,
+            | WindowEvent::MouseLeftManaged
+            | WindowEvent::DesktopClicked { .. } => None,
         };
 
         // Destroyed/Hidden may name vanished windows; known windows also include test fixtures.
@@ -744,6 +745,21 @@ impl AppState {
             | WindowEvent::MouseLeftManaged => {
                 // Both are handled by the main event loop's focus-follows-mouse
                 // debouncing (schedule on enter, cancel on leave).
+            }
+            WindowEvent::DesktopClicked { x, y } => {
+                if self.config.behavior.focus_monitor_on_desktop_click
+                    && !self.overview_open
+                    && self.drag_state.is_none()
+                {
+                    if let Some(monitor) = self.monitor_id_at_point(x, y) {
+                        if monitor != self.focused_monitor {
+                            self.focused_monitor = monitor;
+                            self.previous_focused_hwnd = None;
+                            self.hide_border();
+                            self.broadcast_focused_window_if_changed(monitor as i64, None);
+                        }
+                    }
+                }
             }
             WindowEvent::TitleChanged(hwnd) => {
                 if self.size_ignored_windows.remove(&hwnd) {
