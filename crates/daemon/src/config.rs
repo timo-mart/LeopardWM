@@ -791,6 +791,10 @@ pub struct BehaviorConfig {
     #[serde(default = "default_focus_delay")]
     pub focus_follows_mouse_delay_ms: u32,
 
+    /// Select the monitor when the user clicks its desktop.
+    #[serde(default = "default_true")]
+    pub focus_monitor_on_desktop_click: bool,
+
     #[serde(default = "default_focus_lock_modifier")]
     pub focus_lock_modifier: String,
 
@@ -932,6 +936,7 @@ impl Default for BehaviorConfig {
             focus_follows_mouse: false,
             keep_awake: false,
             focus_follows_mouse_delay_ms: default_focus_delay(),
+            focus_monitor_on_desktop_click: true,
             focus_lock_modifier: default_focus_lock_modifier(),
             disable_snap_layouts: true,
             check_for_updates: true,

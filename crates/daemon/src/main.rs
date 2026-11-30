@@ -408,11 +408,7 @@ async fn reload_config_and_hotkeys(ctx: &mut EventLoopCtx<'_>) {
         set_recording(true);
         hotkey_state.recording = true;
     }
-    sync_mouse_hook(
-        new_config.behavior.focus_follows_mouse,
-        mouse_hook_handle,
-        event_tx,
-    );
+    sync_mouse_hook(&new_config.behavior, mouse_hook_handle, event_tx);
     // Refresh the rejected-hotkey warning in an open settings window so it
     // reflects the new registration instead of the snapshot taken at open.
     settings::push_failed_binds(&hotkey_state.failed_binds);
@@ -1437,14 +1433,14 @@ fn setup_window_hooks(
 
 /// Dropping the hook closes the channel and lets its forwarder exit. Startup
 /// tracks the thread for a shutdown join; live toggles pass `None`.
-fn install_ffm_hook(
+fn install_mouse_event_hook(
     event_tx: &mpsc::Sender<DaemonEvent>,
     thread_handles: Option<&mut Vec<std::thread::JoinHandle<()>>>,
 ) -> Option<MouseHookHandle> {
     let (mouse_tx, mouse_rx) = std::sync::mpsc::channel::<WindowEvent>();
     match install_mouse_hook(mouse_tx) {
         Ok(handle) => {
-            info!("Focus-follows-mouse enabled");
+            info!("Mouse focus hook enabled");
             match spawn_forwarding_thread(
                 "mouse-fwd",
                 mouse_rx,
@@ -1461,10 +1457,7 @@ fn install_ffm_hook(
             Some(handle)
         }
         Err(e) => {
-            warn!(
-                "Failed to install mouse hook: {}. Focus-follows-mouse disabled.",
-                e
-            );
+            warn!("Failed to install mouse focus hook: {}.", e);
             None
         }
     }
@@ -1476,24 +1469,31 @@ fn setup_mouse_hook(
     thread_handles: &mut Vec<std::thread::JoinHandle<()>>,
 ) -> Option<MouseHookHandle> {
     leopardwm_platform_win32::set_focus_lock_modifier(&config.behavior.focus_lock_modifier);
-    if config.behavior.focus_follows_mouse {
-        install_ffm_hook(event_tx, Some(thread_handles))
+    if mouse_hook_enabled(&config.behavior) {
+        install_mouse_event_hook(event_tx, Some(thread_handles))
     } else {
-        info!("Focus-follows-mouse disabled by config (focus_follows_mouse = false)");
         None
     }
 }
 
+fn mouse_hook_enabled(behavior: &config::BehaviorConfig) -> bool {
+    leopardwm_platform_win32::set_mouse_focus_modes(
+        behavior.focus_follows_mouse,
+        behavior.focus_monitor_on_desktop_click,
+    );
+    behavior.focus_follows_mouse || behavior.focus_monitor_on_desktop_click
+}
+
 fn sync_mouse_hook(
-    enabled: bool,
+    behavior: &config::BehaviorConfig,
     handle: &mut Option<MouseHookHandle>,
     event_tx: &mpsc::Sender<DaemonEvent>,
 ) {
-    match (enabled, handle.is_some()) {
-        (true, false) => *handle = install_ffm_hook(event_tx, None),
+    match (mouse_hook_enabled(behavior), handle.is_some()) {
+        (true, false) => *handle = install_mouse_event_hook(event_tx, None),
         (false, true) => {
             *handle = None;
-            info!("Focus-follows-mouse disabled");
+            info!("Mouse focus hook disabled");
         }
         _ => {}
     }
@@ -2646,7 +2646,7 @@ async fn handle_tray_event(ctx: &mut EventLoopCtx<'_>, tray_event: tray::TrayEve
             sync_tray_after_quick_toggle(ctx.tray_manager, &mut state);
         }
         tray::TrayEvent::ToggleFocusFollowsMouse => {
-            let enabled = {
+            let behavior = {
                 let mut state = ctx.state.lock().await;
                 state.config.behavior.focus_follows_mouse =
                     !state.config.behavior.focus_follows_mouse;
@@ -2660,10 +2660,10 @@ async fn handle_tray_event(ctx: &mut EventLoopCtx<'_>, tray_event: tray::TrayEve
                 );
                 let _ = state.config.save();
                 sync_tray_after_quick_toggle(ctx.tray_manager, &mut state);
-                state.config.behavior.focus_follows_mouse
+                state.config.behavior.clone()
             };
-            sync_mouse_hook(enabled, ctx.mouse_hook_handle, ctx.event_tx);
-            if !enabled {
+            sync_mouse_hook(&behavior, ctx.mouse_hook_handle, ctx.event_tx);
+            if !behavior.focus_follows_mouse {
                 if let Some(handle) = ctx.focus_follows_mouse_timer.take() {
                     handle.abort();
                 }
