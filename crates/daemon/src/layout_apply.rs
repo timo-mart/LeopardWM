@@ -1500,22 +1500,7 @@ impl AppState {
         let sig = self.focused_layout_signature();
         if self.last_emitted_layout_sig != Some(sig) {
             self.last_emitted_layout_sig = Some(sig);
-            let monitor = self.focused_monitor;
-            let workspace_index = self.active_workspace_idx(monitor);
-            let (focused_column, focused_row) = self
-                .workspaces
-                .get(&monitor)
-                .and_then(|list| list.get(workspace_index))
-                .map(|ws| (Some(ws.focused_column_index()), ws.focused_row()))
-                .unwrap_or((None, 0));
-            self.broadcast_event(leopardwm_ipc::IpcEvent::LayoutChanged {
-                monitor: monitor as i64,
-                workspace_index: workspace_index as u8,
-                focused_column,
-                columns: self.focused_layout_columns(),
-                focused_row,
-                rows: self.focused_layout_rows(),
-            });
+            self.broadcast_event(self.focused_layout_event());
         }
 
         self.request_save_if_changed();

@@ -645,6 +645,7 @@ fn test_event_kind_classification() {
                 workspace_index: 0,
                 focused_row: 0,
                 rows: vec![],
+                details: leopardwm_ipc::LayoutDetails::default(),
                 focused_column: None,
                 columns: vec![ColumnSummary {
                     window_ids: vec![],
@@ -686,6 +687,7 @@ fn test_layout_changed_mixed_vertical_and_tabbed_columns() {
         workspace_index: 0,
         focused_row: 0,
         rows: vec![],
+        details: leopardwm_ipc::LayoutDetails::default(),
         focused_column: Some(1),
         columns: vec![
             ColumnSummary {
