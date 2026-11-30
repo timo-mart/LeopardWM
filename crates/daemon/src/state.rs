@@ -489,6 +489,7 @@ pub(crate) struct AppState {
     /// the IPC event carries `monitor`, and a subscriber that only sees
     /// `hwnd`-keyed dedup would think the window stayed on its old monitor.
     pub(crate) last_broadcast_focused: Option<(i64, Option<u64>)>,
+    pub(crate) tiled_focus_history: HashMap<(MonitorId, usize), Vec<u64>>,
     /// Timestamp of the last Focused event that changed `previous_focused_hwnd`.
     /// Used to debounce rapid same-column focus switches (e.g., from scroll events).
     pub(crate) last_focus_change_at: Option<std::time::Instant>,
@@ -1113,6 +1114,7 @@ impl AppState {
             pending_last_window_departure: None,
             recently_restored_managed_windows: HashMap::new(),
             last_broadcast_focused: None,
+            tiled_focus_history: HashMap::new(),
             last_focus_change_at: None,
             last_prune_at: None,
             // Skipped under cfg(test): the layered DWM window would lag the mouse.
@@ -1407,6 +1409,27 @@ impl AppState {
     pub(crate) fn broadcast_focused_window_if_changed(&mut self, monitor: i64, hwnd: Option<u64>) {
         if self.last_broadcast_focused == Some((monitor, hwnd)) {
             return;
+        }
+        if let Some(hwnd) = hwnd {
+            let monitor = monitor as MonitorId;
+            let index = self.active_workspace_idx(monitor);
+            if self
+                .workspaces
+                .get(&monitor)
+                .and_then(|workspaces| workspaces.get(index))
+                .is_some_and(|workspace| workspace.find_window_location_rc(hwnd).is_some())
+            {
+                const HISTORY_LIMIT: usize = 32;
+                let history = self
+                    .tiled_focus_history
+                    .entry((monitor, index))
+                    .or_default();
+                history.retain(|&window| window != hwnd);
+                history.push(hwnd);
+                if history.len() > HISTORY_LIMIT {
+                    history.remove(0);
+                }
+            }
         }
         let (title, class_name, executable) = match hwnd.and_then(|h| self.lookup_window_info(h)) {
             Some(info) => (
