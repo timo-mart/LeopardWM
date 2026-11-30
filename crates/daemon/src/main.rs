@@ -1654,7 +1654,12 @@ async fn setup_gestures(
         cancel: None,
         retry_install: true,
     };
-    leopardwm_platform_win32::set_scroll_modifier(&config.hotkeys.scroll_modifier);
+    leopardwm_platform_win32::set_scroll_modifiers(
+        &config.hotkeys.scroll_modifier,
+        &config.hotkeys.secondary_scroll_modifier,
+        &config.hotkeys.horizontal_scroll_modifier,
+        &config.hotkeys.secondary_horizontal_scroll_modifier,
+    );
     leopardwm_platform_win32::set_wheel_swipes(config.gestures.wheel_swipes);
     if !config.gestures.enabled {
         info!("Gesture detection disabled by config (gestures.enabled = false)");
@@ -2323,6 +2328,16 @@ async fn handle_gesture_event(ctx: &mut EventLoopCtx<'_>, gesture_event: Gesture
         GestureEvent::SwipeDown => &gesture_config.swipe_down,
         GestureEvent::ScrollUp => &gesture_config.scroll_up,
         GestureEvent::ScrollDown => &gesture_config.scroll_down,
+        GestureEvent::SecondaryScrollUp => &gesture_config.secondary_scroll_up,
+        GestureEvent::SecondaryScrollDown => &gesture_config.secondary_scroll_down,
+        GestureEvent::HorizontalScrollLeft => &gesture_config.horizontal_scroll_left,
+        GestureEvent::HorizontalScrollRight => &gesture_config.horizontal_scroll_right,
+        GestureEvent::SecondaryHorizontalScrollLeft => {
+            &gesture_config.secondary_horizontal_scroll_left
+        }
+        GestureEvent::SecondaryHorizontalScrollRight => {
+            &gesture_config.secondary_horizontal_scroll_right
+        }
     };
 
     match diagnose_gesture_dispatch(gesture_event, cmd_str) {
@@ -2340,6 +2355,25 @@ async fn handle_gesture_event(ctx: &mut EventLoopCtx<'_>, gesture_event: Gesture
             }
             {
                 let mut state = ctx.state.lock().await;
+                if matches!(
+                    gesture_event,
+                    GestureEvent::ScrollUp
+                        | GestureEvent::ScrollDown
+                        | GestureEvent::SecondaryScrollUp
+                        | GestureEvent::SecondaryScrollDown
+                        | GestureEvent::HorizontalScrollLeft
+                        | GestureEvent::HorizontalScrollRight
+                        | GestureEvent::SecondaryHorizontalScrollLeft
+                        | GestureEvent::SecondaryHorizontalScrollRight
+                ) {
+                    if let IpcResponse::Error { message } = state.focus_monitor_at_cursor() {
+                        warn!(
+                            "Wheel gesture could not select a monitor: {}",
+                            log_text::text(message)
+                        );
+                        return false;
+                    }
+                }
                 let response = state.handle_command(cmd);
                 if let IpcResponse::Error { message } = response {
                     warn!("Gesture command failed: {}", log_text::text(message));
