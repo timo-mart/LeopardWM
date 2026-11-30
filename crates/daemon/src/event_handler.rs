@@ -1691,6 +1691,11 @@ impl AppState {
             self.pending_workspace_switch_focus = None;
         }
 
+        self.tiled_focus_history.retain(|_, history| {
+            history.retain(|&window| window != hwnd);
+            !history.is_empty()
+        });
+
         let matching_drag = self.drag_state.as_ref().filter(|d| d.hwnd == hwnd);
         let drag_source = matching_drag.map(|d| (d.source_monitor, d.source_workspace_idx));
         let layout_home = self.find_window_workspace(hwnd).or(drag_source);
@@ -4585,9 +4590,13 @@ impl AppState {
             return;
         };
 
-        let target_rect = self.resize_start_rect.map_or(target_rect, |start| {
-            anchor_resize_preview(target_rect, start, visible_rect)
-        });
+        let target_rect = if free_resize {
+            target_rect
+        } else {
+            self.resize_start_rect.map_or(target_rect, |start| {
+                anchor_resize_preview(target_rect, start, visible_rect)
+            })
+        };
 
         if self.resize_preview_target == Some(target_rect) {
             // Target unchanged — if animation thread is driving the overlay, let it.
