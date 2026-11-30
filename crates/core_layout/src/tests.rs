@@ -7093,10 +7093,12 @@ mod tests {
             .row_mut(0)
             .unwrap()
             .restore_maximized_column(saved.clone(), 1920));
+        ws.focus_window(2).unwrap();
         assert!(!ws.toggle_maximize_column(1920));
         assert_eq!(ws.column(0).unwrap().width(), 500);
         assert!(ws.row_mut(0).unwrap().restore_maximized_column(saved, 1920));
         assert_eq!(ws.column(1).unwrap().width(), 1920);
+        ws.focus_window(1).unwrap();
         assert!(!ws.toggle_maximize_column(1920));
         assert_eq!(ws.column(1).unwrap().width(), 450);
     }

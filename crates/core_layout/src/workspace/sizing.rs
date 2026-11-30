@@ -192,7 +192,7 @@ impl Workspace {
         let row_idx = self.focused_row;
         let col_idx = self.rows[row_idx].focused_column;
         if self.rows[row_idx].maximized_column_index() == Some(col_idx) {
-            self.rows[row_idx].restore_maximized_column();
+            self.rows[row_idx].restore_maximized_column_width();
             return false;
         }
         self.maximize_column_in_row(row_idx, col_idx, viewport_width)
@@ -215,7 +215,7 @@ impl Workspace {
             return true;
         }
 
-        row.restore_maximized_column();
+        row.restore_maximized_column_width();
         let column = &mut row.columns[col_idx];
         row.maximized_column = Some(super::MaximizedColumnState {
             original_width: column.width,

@@ -113,7 +113,7 @@ impl WorkspaceRow {
         }
     }
 
-    pub(crate) fn restore_maximized_column(&mut self) -> Option<usize> {
+    pub(crate) fn restore_maximized_column_width(&mut self) -> Option<usize> {
         let column_index = self.maximized_column_index();
         let state = self.maximized_column.take()?;
         let column_index = column_index?;
