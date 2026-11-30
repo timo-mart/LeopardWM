@@ -1216,7 +1216,7 @@ impl AppState {
         IpcResponse::Ok
     }
 
-    fn focus_monitor_at_cursor(&mut self) -> IpcResponse {
+    pub(crate) fn focus_monitor_at_cursor(&mut self) -> IpcResponse {
         let Some((x, y)) = leopardwm_platform_win32::get_cursor_pos() else {
             return IpcResponse::error("Failed to get mouse cursor position");
         };

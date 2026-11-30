@@ -2058,7 +2058,7 @@ function init(cfg) {
     for (var k in raw) {
       if (k === 'scroll_modifier') { scrollMod = raw[k]; }
       else if (k === 'disabled') { disabled = raw[k] || []; }
-      else { bindings[k] = raw[k]; }
+      else if (!['secondary_scroll_modifier', 'horizontal_scroll_modifier', 'secondary_horizontal_scroll_modifier'].includes(k)) { bindings[k] = raw[k]; }
     }
     loadHotkeysSorted(bindings, scrollMod, disabled);
   }
@@ -2974,6 +2974,9 @@ function readConfig(splitReads) {
   Object.keys(controlled).forEach(function(key) {
     if (key === 'hotkeys' || key === 'window_rules') result[key] = controlled[key];
     else result[key] = Object.assign({}, result[key], controlled[key]);
+  });
+  ['secondary_scroll_modifier', 'horizontal_scroll_modifier', 'secondary_horizontal_scroll_modifier'].forEach(function(key) {
+    if (configSnapshot.hotkeys && key in configSnapshot.hotkeys) result.hotkeys[key] = configSnapshot.hotkeys[key];
   });
   result.layout.rows = Object.assign({}, (configSnapshot.layout || {}).rows, controlled.layout.rows);
   return result;

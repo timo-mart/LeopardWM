@@ -16,8 +16,8 @@ use std::sync::{
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
-    VIRTUAL_KEY,
+    GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
+    KEYEVENTF_KEYUP, VIRTUAL_KEY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, PeekMessageW, PostThreadMessageW,
@@ -127,6 +127,52 @@ pub(crate) fn focus_lock_held(vk: u32) -> bool {
 const VK_SHIFT: i32 = 0x10;
 const VK_CONTROL: i32 = 0x11;
 const VK_MENU: i32 = 0x12; // Alt
+                           // A consumed bare-Win wheel gesture belongs to the physical Win press, even
+                           // when the user holds Win past the wheel stream or presses Ctrl in between.
+static WIN_SCROLL_USED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub(crate) fn mark_win_scroll_used() {
+    let down = |key| unsafe { GetAsyncKeyState(key) < 0 };
+    if !down(VK_CONTROL) && !down(VK_MENU) && !down(VK_SHIFT) {
+        let held = u8::from(down(VK_LWIN)) | (u8::from(down(VK_RWIN)) << 1);
+        WIN_SCROLL_USED.fetch_or(held, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+unsafe fn mask_win_scroll_release(vk: u32) -> bool {
+    let bit = match vk as i32 {
+        VK_LWIN => 1,
+        VK_RWIN => 2,
+        _ => return false,
+    };
+    if WIN_SCROLL_USED.fetch_and(!bit, std::sync::atomic::Ordering::Relaxed) & bit == 0
+        || GetAsyncKeyState(VK_CONTROL) < 0
+        || GetAsyncKeyState(VK_MENU) < 0
+        || GetAsyncKeyState(VK_SHIFT) < 0
+    {
+        return false;
+    }
+
+    let key = |vk, flags| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VIRTUAL_KEY(vk),
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: crate::user_press::SELF_INJECTED_INPUT_TAG,
+            },
+        },
+    };
+    let inputs = [
+        key(VK_CONTROL as u16, Default::default()),
+        key(VK_CONTROL as u16, KEYEVENTF_KEYUP),
+        key(vk as u16, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP),
+    ];
+    SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) == inputs.len() as u32
+}
+
 const VK_LWIN: i32 = 0x5B;
 const VK_RWIN: i32 = 0x5C;
 const VK_LSHIFT: i32 = 0xA0;
@@ -676,6 +722,9 @@ unsafe fn keyboard_ll_hook_inner(ncode: i32, wparam: WPARAM, lparam: LPARAM) -> 
         let mut held = HOOK_HELD.lock().unwrap_or_else(recover_poisoned_mutex);
         held.release(vk as i32, kb.flags.contains(LLKHF_INJECTED));
         drop(held);
+        if !kb.flags.contains(LLKHF_INJECTED) && mask_win_scroll_release(vk) {
+            return LRESULT(1);
+        }
         return apply_action(action, ncode, wparam, lparam);
     }
 

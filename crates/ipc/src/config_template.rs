@@ -167,6 +167,10 @@ focus_follows_mouse = false
 # fullscreen_follows_focus = true
 
 [hotkeys]
+# Optional mouse-wheel modifier layers. Empty or "none" disables a layer.
+# secondary_scroll_modifier = ""
+# horizontal_scroll_modifier = ""
+# secondary_horizontal_scroll_modifier = ""
 {hotkeys}
 [gestures]
 # wheel_swipes = true  # Disable wheel-based swipes without disabling modifier+wheel or native swipes.
@@ -178,6 +182,12 @@ swipe_left = "focus_left"
 swipe_right = "focus_right"
 swipe_up = "focus_up"
 swipe_down = "focus_down"
+# secondary_scroll_up = "move_window_right"
+# secondary_scroll_down = "move_window_left"
+# horizontal_scroll_left = "focus_left"
+# horizontal_scroll_right = "focus_right"
+# secondary_horizontal_scroll_left = "move_window_left"
+# secondary_horizontal_scroll_right = "move_window_right"
 # Startup-only bounded diagnostic capture, in seconds. 0 = off (default).
 # Max 120. Requires `lwm stop` then `lwm run`; `lwm reload` does not start a capture.
 # Writes %LOCALAPPDATA%\leopardwm\logs\leopardwm-gesture-capture.log and replaces any prior report.
