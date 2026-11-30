@@ -104,6 +104,7 @@ focus_follows_mouse = false
 # switch_to_rule_workspace = false
 
 # focus_monitor_on_desktop_click = true
+# drag_column_gap_threshold_px = 12
 
 # Keep the PC and display awake while LeopardWM runs
 # keep_awake = false

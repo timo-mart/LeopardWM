@@ -342,6 +342,35 @@ unsafe fn mask_win_scroll_release(vk: u32) -> bool {
     SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) == inputs.len() as u32
 }
 
+// The low-level hook can observe Shift changes consumed by tools like AltSnap.
+static PHYSICAL_SHIFT: [std::sync::atomic::AtomicU8; 2] =
+    [const { std::sync::atomic::AtomicU8::new(0) }; 2];
+
+fn record_physical_shift(vk: u32, msg: KeyMsg) {
+    let index = match vk as i32 {
+        VK_LSHIFT => 0,
+        VK_RSHIFT => 1,
+        _ => return,
+    };
+    let value = match msg {
+        KeyMsg::Down => 1,
+        KeyMsg::Up => 2,
+        KeyMsg::Other => return,
+    };
+    PHYSICAL_SHIFT[index].store(value, Ordering::Relaxed);
+}
+
+pub(crate) fn physical_shift_pressed() -> bool {
+    PHYSICAL_SHIFT
+        .iter()
+        .zip([VK_LSHIFT, VK_RSHIFT])
+        .any(|(state, vk)| match state.load(Ordering::Relaxed) {
+            1 => true,
+            2 => false,
+            _ => unsafe { GetAsyncKeyState(vk) < 0 },
+        })
+}
+
 const VK_LWIN: i32 = 0x5B;
 const VK_RWIN: i32 = 0x5C;
 const VK_LSHIFT: i32 = 0xA0;
@@ -709,6 +738,10 @@ fn reset_held_keys() {
         .unwrap_or_else(recover_poisoned_mutex)
         .clear();
     reset_focus_lock_state();
+    for shift in &PHYSICAL_SHIFT {
+        shift.store(0, Ordering::Relaxed);
+    }
+    WIN_SCROLL_USED.store(0, Ordering::Relaxed);
     *HOOK_RECORDED_PENDING
         .lock()
         .unwrap_or_else(recover_poisoned_mutex) = None;
@@ -983,7 +1016,12 @@ fn decide_key_if_owner(
     alt_gr: bool,
     overview_open: bool,
 ) -> Option<Action> {
-    KEYBOARD_OWNER.commit(|| decide_key(msg, kb, held, alt_gr, overview_open))
+    KEYBOARD_OWNER.commit(|| {
+        if !kb.flags.contains(LLKHF_INJECTED) {
+            record_physical_shift(kb.vkCode, msg);
+        }
+        decide_key(msg, kb, held, alt_gr, overview_open)
+    })
 }
 
 fn decide_key(
