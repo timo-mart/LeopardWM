@@ -254,6 +254,16 @@ scroll_up = "nudge_left"
 scroll_down = "nudge_right"
 ```
 
+Wheel actions run on the monitor under the pointer. In Settings > Gestures, set
+a secondary vertical modifier or either horizontal modifier to enable additional
+wheel bindings. When two chords match the same wheel axis, the one with more
+modifier keys wins.
+
+In Settings > Behavior, desktop clicks select their monitor by default. Use
+`lwm focus-monitor cursor` to select it from a script. When dragging a tiled
+window in merge mode, drop near a column boundary to create a standalone column.
+The column gap drop radius controls how close the pointer must be.
+
 > The scratchpad and sticky pins are session-scoped: they are keyed by window handle and reset when the daemon restarts.
 
 ## Multi-Row Layout
