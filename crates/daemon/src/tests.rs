@@ -1007,11 +1007,16 @@ fn test_width_feedback_noop_preserves_animation_and_effective_subscription() {
         expected.effective_scroll_offset()
     );
     assert!(!state.focused_workspace().unwrap().is_animating());
+    let settled_sig = state.focused_layout_signature();
+    assert_ne!(
+        settled_sig, effective_sig,
+        "a completed scroll updates the viewport event"
+    );
     let workspace = state.focused_workspace_mut().unwrap();
     workspace.focus_window(100).unwrap();
     workspace.set_focused_column_width_fraction(0.3, 1920);
     workspace.focus_window(200).unwrap();
-    assert_eq!(state.focused_layout_signature(), effective_sig);
+    assert_eq!(state.focused_layout_signature(), settled_sig);
     assert_eq!(state.focused_layout_columns()[0].width_px, 842);
 
     state.paused = false;
@@ -4564,7 +4569,7 @@ fn assert_drag_to_other_workspace_repairs_source_scroll(
 }
 
 #[test]
-fn maximized_column_drag_restores_width_at_destination() {
+fn maximized_drag_keeps_full_width_across_monitors_and_a_valid_restore_width() {
     for (target_monitor, target_idx, target_row) in [(1, 0, 1), (1, 1, 0), (2, 0, 0)] {
         let mut state = AppState::new_with_config(test_config(), two_monitors());
         state.paused = true;
@@ -4600,7 +4605,14 @@ fn maximized_column_drag_restores_width_at_destination() {
         let destination = &mut state.workspaces.get_mut(&target_monitor).unwrap()[target_idx];
         let (row, column, _) = destination.find_window_location_rc(0).unwrap();
         assert_eq!(row, target_row);
-        assert_eq!(destination.rows()[row].column(column).unwrap().width(), 550);
+        if target_monitor == 2 {
+            assert_eq!(
+                destination.rows()[row].column(column).unwrap().width(),
+                destination.visible_width(destination_width)
+            );
+        } else {
+            assert_eq!(destination.rows()[row].column(column).unwrap().width(), 550);
+        }
         if (target_monitor, target_idx) == (1, 0) {
             let placement = destination
                 .compute_placements(viewport)
@@ -4609,7 +4621,9 @@ fn maximized_column_drag_restores_width_at_destination() {
                 .unwrap();
             assert_eq!(placement.rect.width, 700);
         }
-        assert!(destination.toggle_maximize_column(destination_width));
+        if target_monitor == 1 {
+            assert!(destination.toggle_maximize_column(destination_width));
+        }
         assert!(!destination.toggle_maximize_column(destination_width));
         assert_eq!(destination.rows()[row].column(column).unwrap().width(), 550);
     }
