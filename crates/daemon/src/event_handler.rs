@@ -3228,7 +3228,7 @@ impl AppState {
             return false;
         }
         self.resize_hwnd = None;
-        self.resize_start_rect = None;
+        self.clear_move_size_start_rect(hwnd);
         self.clear_resize_preview_state();
         true
     }
@@ -3280,9 +3280,10 @@ impl AppState {
         start_capture: Option<leopardwm_platform_win32::MoveStartCapture>,
     ) {
         debug!("User started dragging/resizing window {}", hwnd);
-        let start_visible_rect = start_capture
+        self.move_size_start_rect = start_capture
             .map(|capture| capture.rect)
-            .or_else(|| leopardwm_platform_win32::get_window_visible_rect(hwnd));
+            .or_else(|| leopardwm_platform_win32::get_window_visible_rect(hwnd))
+            .map(|rect| (hwnd, rect));
 
         // Distinguish resize (border drag) from move (title bar drag).
         // Only create drag state for moves — resizes should not trigger
@@ -3290,7 +3291,6 @@ impl AppState {
         if leopardwm_platform_win32::is_cursor_on_resize_border(hwnd) {
             debug!("Detected resize (not move) for window {}, tracking", hwnd);
             self.resize_hwnd = Some(hwnd);
-            self.resize_start_rect = start_visible_rect;
             return;
         }
 
@@ -3347,7 +3347,7 @@ impl AppState {
             hwnd,
             is_tiled,
             drop_toggled: false,
-            start_visible_rect,
+            start_visible_rect: start_capture.map(|capture| capture.rect),
             source_monitor,
             source_workspace_idx: source_ws_idx,
             source_row,
@@ -3382,15 +3382,27 @@ impl AppState {
         leopardwm_platform_win32::set_dwm_transitions_disabled(hwnd, true);
     }
 
+    fn clear_move_size_start_rect(&mut self, hwnd: u64) {
+        if self
+            .move_size_start_rect
+            .is_some_and(|(owner, _)| owner == hwnd)
+        {
+            self.move_size_start_rect = None;
+        }
+    }
+
     fn promote_resize_from_drag(&mut self, hwnd: u64) {
-        let Some(drag) = self
+        if !self
             .drag_state
             .as_ref()
-            .filter(|drag| drag.hwnd == hwnd && drag.is_tiled && !drag.drop_toggled)
-        else {
+            .is_some_and(|drag| drag.hwnd == hwnd && drag.is_tiled && !drag.drop_toggled)
+        {
             return;
-        };
-        let Some(start) = drag.start_visible_rect else {
+        }
+        let Some((_, start)) = self
+            .move_size_start_rect
+            .filter(|(owner, _)| *owner == hwnd)
+        else {
             return;
         };
         let Some(current) = leopardwm_platform_win32::get_window_visible_rect(hwnd) else {
@@ -3406,7 +3418,6 @@ impl AppState {
         self.restore_removed_drag_source(&drag);
         self.pending_drag_hint = Some(crate::state::DragHintAction::Hide);
         self.resize_hwnd = Some(hwnd);
-        self.resize_start_rect = Some(start);
     }
 
     fn on_move_size_end(&mut self, hwnd: u64) {
@@ -3423,12 +3434,12 @@ impl AppState {
         self.last_placed_layout_rects.remove(&hwnd);
 
         self.promote_resize_from_drag(hwnd);
+        self.clear_move_size_start_rect(hwnd);
         if self.resize_hwnd == Some(hwnd) {
             if self.drag_state.is_none() {
                 leopardwm_platform_win32::disarm_drag_float();
             }
             self.resize_hwnd = None;
-            self.resize_start_rect = None;
             self.handle_resize_complete(hwnd);
             // Restore DWM transitions on this early-return path so they cannot
             // stay suppressed for the rest of the window's lifetime.
@@ -4577,9 +4588,11 @@ impl AppState {
         let target_rect = if free_resize {
             target_rect
         } else {
-            self.resize_start_rect.map_or(target_rect, |start| {
-                anchor_resize_preview(target_rect, start, visible_rect)
-            })
+            self.move_size_start_rect
+                .filter(|(owner, _)| *owner == hwnd)
+                .map_or(target_rect, |(_, start)| {
+                    anchor_resize_preview(target_rect, start, visible_rect)
+                })
         };
 
         if self.resize_preview_target == Some(target_rect) {
