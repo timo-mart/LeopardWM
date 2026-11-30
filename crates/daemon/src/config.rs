@@ -1825,16 +1825,7 @@ impl Config {
         });
         warnings.extend(focus_lock_hotkey_warning(&self.behavior, &self.hotkeys));
 
-        if self.behavior.focus_follows_mouse && self.behavior.focus_follows_mouse_delay_ms < 50 {
-            warnings.push(ConfigWarning {
-                field: "behavior.focus_follows_mouse_delay_ms".to_string(),
-                message: format!(
-                    "focus_follows_mouse_delay_ms ({}) below minimum 50, clamped to 50",
-                    self.behavior.focus_follows_mouse_delay_ms
-                ),
-            });
-            self.behavior.focus_follows_mouse_delay_ms = 50;
-        }
+        self.validate_mouse_settings(&mut warnings);
 
         if self.snap_hints.enabled && self.snap_hints.duration_ms < 50 {
             warnings.push(ConfigWarning {
@@ -2167,6 +2158,11 @@ impl Config {
     fn parse(content: &str) -> std::result::Result<Self, toml::de::Error> {
         let mut config: Config = toml::from_str(content)?;
 
+        if content.contains("follow_moved_window") || content.contains("hide_border") {
+            let raw: toml::Table = toml::from_str(content)?;
+            config.migrate_local_fork_options(&raw);
+        }
+
         config.layout.migrate_outer_gap();
 
         Self::migrate_hotkey_bindings(&mut config.hotkeys.bindings);
@@ -2174,6 +2170,51 @@ impl Config {
         Self::merge_default_hotkeys(&mut config.hotkeys);
 
         Ok(config)
+    }
+
+    fn validate_mouse_settings(&mut self, warnings: &mut Vec<ConfigWarning>) {
+        if self.behavior.focus_follows_mouse && self.behavior.focus_follows_mouse_delay_ms < 50 {
+            warnings.push(ConfigWarning {
+                field: "behavior.focus_follows_mouse_delay_ms".to_string(),
+                message: format!(
+                    "focus_follows_mouse_delay_ms ({}) below minimum 50, clamped to 50",
+                    self.behavior.focus_follows_mouse_delay_ms
+                ),
+            });
+            self.behavior.focus_follows_mouse_delay_ms = 50;
+        }
+
+        if self.behavior.drag_column_gap_threshold_px > 128 {
+            warnings.push(ConfigWarning {
+                field: "behavior.drag_column_gap_threshold_px".to_string(),
+                message: "drag_column_gap_threshold_px exceeds 128, clamped to 128".to_string(),
+            });
+            self.behavior.drag_column_gap_threshold_px = 128;
+        }
+    }
+
+    fn migrate_local_fork_options(&mut self, raw: &toml::Table) {
+        let behavior = raw.get("behavior").and_then(toml::Value::as_table);
+        let legacy_follow = raw.get("workspaces").and_then(|workspaces| {
+            workspaces
+                .get("follow_moved_window")
+                .and_then(toml::Value::as_bool)
+        });
+        if let Some(follow) = legacy_follow {
+            if !behavior.is_some_and(|table| table.contains_key("follow_window_to_workspace")) {
+                self.behavior.follow_window_to_workspace = follow;
+            }
+        }
+
+        if let Some(rules) = raw.get("window_rules").and_then(toml::Value::as_array) {
+            for (rule, original) in self.window_rules.iter_mut().zip(rules) {
+                if rule.border.is_none()
+                    && original.get("hide_border").and_then(toml::Value::as_bool) == Some(true)
+                {
+                    rule.border = Some(false);
+                }
+            }
+        }
     }
 
     /// Re-add defaults unless their command is bound or disabled, or their
@@ -2432,6 +2473,8 @@ fn find_unknown_config_keys(
                             | "layout.min_column_width"
                             | "layout.max_column_width"
                             | "behavior.hide_offscreen_taskbar_buttons"
+                            | "workspaces.follow_moved_window"
+                            | "window_rules[].hide_border"
                             | "layout.rows.workspaces[].workspace"
                             | "gestures.raw_input"
                             | "gestures.diagnostic_capture_secs"
@@ -2810,6 +2853,36 @@ mod tests {
             toml::from_str("[glazewm_compat]\nenabled = true\nport = 17000").unwrap();
         let restored: Config = toml::from_str(&toml::to_string(&configured).unwrap()).unwrap();
         assert_eq!(restored.glazewm_compat, configured.glazewm_compat);
+    }
+
+    #[test]
+    fn old_local_options_load_using_the_upstream_settings() {
+        let old = r#"
+[workspaces]
+follow_moved_window = true
+[[window_rules]]
+match_class = "Editor"
+action = "tile"
+hide_border = true
+[[window_rules]]
+match_class = "Reader"
+action = "tile"
+hide_border = true
+border = true
+"#;
+        let config = Config::parse(old).unwrap();
+        assert!(config.behavior.follow_window_to_workspace);
+        assert_eq!(config.window_rules[0].border, Some(false));
+        assert_eq!(config.window_rules[1].border, Some(true));
+        assert!(find_unknown_config_keys(old, &config, &[]).is_empty());
+
+        let mixed = format!("[behavior]\nfollow_window_to_workspace = false\n{old}");
+        assert!(
+            !Config::parse(&mixed)
+                .unwrap()
+                .behavior
+                .follow_window_to_workspace
+        );
     }
 
     #[test]

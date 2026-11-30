@@ -1196,6 +1196,10 @@ input[type="range"]::-webkit-slider-thumb {
             <label class="toggle"><input type="checkbox" id="behavior-focus_follows_mouse"><span class="track"></span><span class="thumb"></span></label>
           </div>
           <div class="field">
+            <div class="field-info"><label class="field-label" for="behavior-focus_monitor_on_desktop_click" data-i18n="settings.behavior.focus_monitor_on_desktop_click.label"></label></div>
+            <label class="toggle"><input type="checkbox" id="behavior-focus_monitor_on_desktop_click"><span class="track"></span><span class="thumb"></span></label>
+          </div>
+          <div class="field">
             <div class="field-info"><div class="field-label" data-i18n="settings.behavior.keep_awake.label"></div><div class="field-desc" data-i18n="settings.behavior.keep_awake.description"></div></div>
             <label class="toggle"><input type="checkbox" id="behavior-keep_awake"><span class="track"></span><span class="thumb"></span></label>
           </div>
@@ -1303,6 +1307,10 @@ input[type="range"]::-webkit-slider-thumb {
                 <div class="combobox-option" data-value="in_column" data-i18n="settings.text.in_focused_column"></div>
               </div>
             </div>
+          </div>
+          <div class="field">
+            <div class="field-info"><label class="field-label" for="behavior-drag_column_gap_threshold_px" data-i18n="settings.behavior.drag_column_gap_threshold_px.label"></label></div>
+            <input type="number" id="behavior-drag_column_gap_threshold_px" min="0" max="128">
           </div>
           <div class="field">
             <div class="field-info"><div class="field-label" data-i18n="settings.behavior.plain_drag_action.label"></div><div class="field-desc" data-i18n="settings.behavior.plain_drag_action.description"></div></div>
@@ -1479,6 +1487,42 @@ input[type="range"]::-webkit-slider-thumb {
           <div class="field">
             <div class="field-info"><div class="field-label" id="lbl-scroll-down" data-i18n="settings.gestures.scroll_down.label"></div><div class="field-desc" data-i18n="settings.gestures.scroll_down.description"></div></div>
             <div class="combobox" id="cb-gestures-scroll_down" data-value="focus_prev"></div>
+          </div>
+          <div class="field">
+            <div class="field-info"><label class="field-label" for="gestures-secondary_scroll_modifier" data-i18n="settings.gestures.secondary_scroll_modifier.label"></label></div>
+            <input type="text" id="gestures-secondary_scroll_modifier" placeholder="" data-i18n-placeholder="settings.gestures.optional_modifier">
+          </div>
+          <div class="field">
+            <div class="field-info"><label class="field-label" for="gestures-horizontal_scroll_modifier" data-i18n="settings.gestures.horizontal_scroll_modifier.label"></label></div>
+            <input type="text" id="gestures-horizontal_scroll_modifier" placeholder="" data-i18n-placeholder="settings.gestures.optional_modifier">
+          </div>
+          <div class="field">
+            <div class="field-info"><label class="field-label" for="gestures-secondary_horizontal_scroll_modifier" data-i18n="settings.gestures.secondary_horizontal_scroll_modifier.label"></label></div>
+            <input type="text" id="gestures-secondary_horizontal_scroll_modifier" placeholder="" data-i18n-placeholder="settings.gestures.optional_modifier">
+          </div>
+          <div class="field">
+            <div class="field-info"><div class="field-label" data-i18n="settings.gestures.secondary_scroll_up.label"></div></div>
+            <div class="combobox" id="cb-gestures-secondary_scroll_up" data-value="move_window_right" data-i18n-aria-label="settings.gestures.secondary_scroll_up.label"></div>
+          </div>
+          <div class="field">
+            <div class="field-info"><div class="field-label" data-i18n="settings.gestures.secondary_scroll_down.label"></div></div>
+            <div class="combobox" id="cb-gestures-secondary_scroll_down" data-value="move_window_left" data-i18n-aria-label="settings.gestures.secondary_scroll_down.label"></div>
+          </div>
+          <div class="field">
+            <div class="field-info"><div class="field-label" data-i18n="settings.gestures.horizontal_scroll_left.label"></div></div>
+            <div class="combobox" id="cb-gestures-horizontal_scroll_left" data-value="focus_left" data-i18n-aria-label="settings.gestures.horizontal_scroll_left.label"></div>
+          </div>
+          <div class="field">
+            <div class="field-info"><div class="field-label" data-i18n="settings.gestures.horizontal_scroll_right.label"></div></div>
+            <div class="combobox" id="cb-gestures-horizontal_scroll_right" data-value="focus_right" data-i18n-aria-label="settings.gestures.horizontal_scroll_right.label"></div>
+          </div>
+          <div class="field">
+            <div class="field-info"><div class="field-label" data-i18n="settings.gestures.secondary_horizontal_scroll_left.label"></div></div>
+            <div class="combobox" id="cb-gestures-secondary_horizontal_scroll_left" data-value="move_window_left" data-i18n-aria-label="settings.gestures.secondary_horizontal_scroll_left.label"></div>
+          </div>
+          <div class="field">
+            <div class="field-info"><div class="field-label" data-i18n="settings.gestures.secondary_horizontal_scroll_right.label"></div></div>
+            <div class="combobox" id="cb-gestures-secondary_horizontal_scroll_right" data-value="move_window_right" data-i18n-aria-label="settings.gestures.secondary_horizontal_scroll_right.label"></div>
           </div>
         </div>
       </div>
@@ -2028,6 +2072,8 @@ function init(cfg) {
   setChecked('behavior-focus_follows_mouse', cfg.behavior.focus_follows_mouse);
   setChecked('behavior-keep_awake', cfg.behavior.keep_awake);
   setCb('cb-behavior-focus_lock_modifier', cfg.behavior.focus_lock_modifier || 'none');
+  setChecked('behavior-focus_monitor_on_desktop_click', cfg.behavior.focus_monitor_on_desktop_click !== false);
+  setVal('behavior-drag_column_gap_threshold_px', cfg.behavior.drag_column_gap_threshold_px ?? 12);
   setVal('behavior-focus_follows_mouse_delay_ms', cfg.behavior.focus_follows_mouse_delay_ms);
   setVal('behavior-move_step', cfg.behavior.move_step);
   setChecked('behavior-mouse_follows_focus', cfg.behavior.mouse_follows_focus === true);
@@ -2076,6 +2122,15 @@ function init(cfg) {
   setCb('cb-gestures-swipe_down', cfg.gestures.swipe_down, true);
   setCb('cb-gestures-scroll_up', cfg.gestures.scroll_up, true);
   setCb('cb-gestures-scroll_down', cfg.gestures.scroll_down, true);
+  setCb('cb-gestures-secondary_scroll_up', cfg.gestures.secondary_scroll_up, true);
+  setCb('cb-gestures-secondary_scroll_down', cfg.gestures.secondary_scroll_down, true);
+  setCb('cb-gestures-horizontal_scroll_left', cfg.gestures.horizontal_scroll_left, true);
+  setCb('cb-gestures-horizontal_scroll_right', cfg.gestures.horizontal_scroll_right, true);
+  setCb('cb-gestures-secondary_horizontal_scroll_left', cfg.gestures.secondary_horizontal_scroll_left, true);
+  setCb('cb-gestures-secondary_horizontal_scroll_right', cfg.gestures.secondary_horizontal_scroll_right, true);
+  setVal('gestures-secondary_scroll_modifier', (cfg.hotkeys || {}).secondary_scroll_modifier || '');
+  setVal('gestures-horizontal_scroll_modifier', (cfg.hotkeys || {}).horizontal_scroll_modifier || '');
+  setVal('gestures-secondary_horizontal_scroll_modifier', (cfg.hotkeys || {}).secondary_horizontal_scroll_modifier || '');
   gestureCaptureSecs = (cfg.gestures && cfg.gestures.diagnostic_capture_secs) || 0;
   updateScrollLabels();
 
@@ -2193,7 +2248,9 @@ function initGestureCombo(id) {
     '<div class="combobox-popup">' + options + '</div>';
   initCombobox(cb);
 }
-['cb-gestures-swipe_left','cb-gestures-swipe_right','cb-gestures-swipe_up','cb-gestures-swipe_down','cb-gestures-scroll_up','cb-gestures-scroll_down'].forEach(initGestureCombo);
+document.querySelectorAll('[id^="cb-gestures-"]').forEach(function(combo) {
+  initGestureCombo(combo.id);
+});
 
 /* Show key chords with friendly symbols (Bracket_Left -> [). Both the
    token and the symbol alias parse to the same key, and the catalog now
@@ -2909,6 +2966,8 @@ function readConfig(splitReads) {
       fixed_size_windows: cbVal('cb-behavior-fixed_size_windows'),
       track_focus_changes: checked('behavior-track_focus_changes'),
       focus_follows_mouse: checked('behavior-focus_follows_mouse'),
+      focus_monitor_on_desktop_click: checked('behavior-focus_monitor_on_desktop_click'),
+      drag_column_gap_threshold_px: num('behavior-drag_column_gap_threshold_px'),
       keep_awake: checked('behavior-keep_awake'),
       focus_follows_mouse_delay_ms: num('behavior-focus_follows_mouse_delay_ms'),
       focus_lock_modifier: cbVal('cb-behavior-focus_lock_modifier'),
@@ -2942,6 +3001,12 @@ function readConfig(splitReads) {
       swipe_left: cbVal('cb-gestures-swipe_left'), swipe_right: cbVal('cb-gestures-swipe_right'),
       swipe_up: cbVal('cb-gestures-swipe_up'), swipe_down: cbVal('cb-gestures-swipe_down'),
       scroll_up: cbVal('cb-gestures-scroll_up'), scroll_down: cbVal('cb-gestures-scroll_down'),
+      secondary_scroll_up: cbVal('cb-gestures-secondary_scroll_up'),
+      secondary_scroll_down: cbVal('cb-gestures-secondary_scroll_down'),
+      horizontal_scroll_left: cbVal('cb-gestures-horizontal_scroll_left'),
+      horizontal_scroll_right: cbVal('cb-gestures-horizontal_scroll_right'),
+      secondary_horizontal_scroll_left: cbVal('cb-gestures-secondary_horizontal_scroll_left'),
+      secondary_horizontal_scroll_right: cbVal('cb-gestures-secondary_horizontal_scroll_right'),
       diagnostic_capture_secs: gestureCaptureSecs
     },
     snap_hints: {
@@ -2976,7 +3041,8 @@ function readConfig(splitReads) {
     else result[key] = Object.assign({}, result[key], controlled[key]);
   });
   ['secondary_scroll_modifier', 'horizontal_scroll_modifier', 'secondary_horizontal_scroll_modifier'].forEach(function(key) {
-    if (configSnapshot.hotkeys && key in configSnapshot.hotkeys) result.hotkeys[key] = configSnapshot.hotkeys[key];
+    var modifier = val('gestures-' + key).trim();
+    if (modifier) result.hotkeys[key] = modifier;
   });
   result.layout.rows = Object.assign({}, (configSnapshot.layout || {}).rows, controlled.layout.rows);
   return result;
