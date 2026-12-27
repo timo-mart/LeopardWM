@@ -3665,7 +3665,10 @@ impl AppState {
             source_column_width,
             reorder_highlight_active: false,
         });
-        if !self.paused && self.find_window_workspace(hwnd).is_some() {
+        if self.config.behavior.drag_right_click_float
+            && !self.paused
+            && self.find_window_workspace(hwnd).is_some()
+        {
             if let Some(capture) = start_capture {
                 leopardwm_platform_win32::arm_drag_float(hwnd, capture.generation);
             }

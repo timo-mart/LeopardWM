@@ -328,6 +328,7 @@
 "settings.text.drag_reorder" = "重新排列列"
 "settings.behavior.focus_monitor_on_desktop_click.label" = "点击桌面时聚焦显示器"
 "settings.behavior.drag_column_gap_threshold_px.label" = "列间隙放置半径（像素）"
+"settings.behavior.drag_right_click_float.label" = "拖动时右键单击切换浮动状态"
 "settings.behavior.plain_drag_action.label" = "普通拖动操作"
 "settings.behavior.plain_drag_action.description" = "选择不按 Shift 拖动时合并窗口还是重新排列列。按住 Shift 时执行另一操作"
 "settings.behavior.new_window_placement.label" = "新窗口放置方式"

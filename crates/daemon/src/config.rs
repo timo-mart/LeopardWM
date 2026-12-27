@@ -881,6 +881,10 @@ pub struct BehaviorConfig {
     #[serde(default)]
     pub plain_drag_action: DragAction,
 
+    /// Toggle floating with the secondary mouse button during a drag.
+    #[serde(default = "default_true")]
+    pub drag_right_click_float: bool,
+
     /// Taskbar button visibility policy. Inactive workspaces hide all buttons
     /// unless ShowAll is selected. On the active workspace, HideOffscreen
     /// keeps buttons for visible, floating, and minimized windows.
@@ -1000,6 +1004,7 @@ impl Default for BehaviorConfig {
             floating_above_tiled: false,
             new_window_placement: NewWindowPlacement::default(),
             plain_drag_action: DragAction::default(),
+            drag_right_click_float: true,
             taskbar_buttons: TaskbarButtons::default(),
             workspace_edge_wrap: WorkspaceEdgeWrap::Off,
             invalid_workspace_edge_wrap: None,
@@ -2984,6 +2989,16 @@ fn dirs_home() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drag_right_click_float_defaults_on_and_preserves_opt_out() {
+        let defaults: Config = toml::from_str("").unwrap();
+        assert!(defaults.behavior.drag_right_click_float);
+        assert!(Config::default().behavior.drag_right_click_float);
+        let disabled: Config =
+            toml::from_str("[behavior]\ndrag_right_click_float = false").unwrap();
+        assert!(!disabled.behavior.drag_right_click_float);
+    }
 
     #[test]
     fn plain_drag_action_defaults_and_round_trips() {

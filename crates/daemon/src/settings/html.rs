@@ -1323,6 +1323,10 @@ input[type="range"]::-webkit-slider-thumb {
             </div>
           </div>
           <div class="field">
+            <div class="field-info"><label class="field-label" for="behavior-drag_right_click_float" data-i18n="settings.behavior.drag_right_click_float.label"></label></div>
+            <label class="toggle"><input type="checkbox" id="behavior-drag_right_click_float"><span class="track"></span><span class="thumb"></span></label>
+          </div>
+          <div class="field">
             <div class="field-info"><div class="field-label" data-i18n="settings.behavior.new_window_monitor.label"></div><div class="field-desc" data-i18n="settings.behavior.new_window_monitor.description"></div></div>
             <div class="combobox" id="cb-behavior-new_window_monitor">
               <button class="combobox-trigger" type="button"><span class="combobox-text" data-i18n="settings.text.opening_monitor"></span><svg class="combobox-chevron" viewBox="0 0 12 12"><path d="M2.15 4.65a.5.5 0 01.7 0L6 7.79l3.15-3.14a.5.5 0 11.7.7l-3.5 3.5a.5.5 0 01-.7 0l-3.5-3.5a.5.5 0 010-.7z"/></svg></button>
@@ -2106,6 +2110,7 @@ function init(cfg) {
   setCb('cb-behavior-tab_close_action', cfg.behavior.tab_close_action || 'close_window');
   setCb('cb-behavior-new_window_placement', cfg.behavior.new_window_placement || 'new_column');
   setCb('cb-behavior-plain_drag_action', cfg.behavior.plain_drag_action || 'merge');
+  setChecked('behavior-drag_right_click_float', cfg.behavior.drag_right_click_float !== false);
   setCb('cb-behavior-new_window_monitor', cfg.behavior.new_window_monitor || 'opening');
   setCb('cb-behavior-fixed_size_windows', cfg.behavior.fixed_size_windows || 'float');
   setCb('cb-overview-render', (cfg.overview && cfg.overview.render) || 'live');
@@ -3001,6 +3006,7 @@ function readConfig(splitReads) {
       log_level: cbVal('cb-behavior-log_level'),
       tab_close_action: cbVal('cb-behavior-tab_close_action'),
       new_window_placement: cbVal('cb-behavior-new_window_placement'),
+      drag_right_click_float: checked('behavior-drag_right_click_float'),
       plain_drag_action: cbVal('cb-behavior-plain_drag_action')
     },
     hotkeys: Object.assign(readHotkeys(), {

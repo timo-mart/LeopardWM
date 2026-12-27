@@ -143,6 +143,7 @@ focus_follows_mouse = false
 # Plain drag merges a window (default) or reorders its column. Shift drag
 # does the opposite, including moves across monitors or rows.
 # plain_drag_action = "merge" # "merge" or "reorder"
+# drag_right_click_float = true  # Right-click during a drag to toggle floating
 
 # Taskbar buttons: "hide_offscreen" (default, hide inactive workspaces and
 # scrolled-offscreen windows), "hide_inactive_workspaces" (keep every button

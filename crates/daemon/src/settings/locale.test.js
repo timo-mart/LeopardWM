@@ -534,10 +534,11 @@ dragSettings.ctx.refreshDefaultWidthPresetOptions = () => {};
 dragSettings.ctx.renderFailedHotkeys = () => {};
 dragSettings.ctx.updateScrollLabels = () => {};
 dragSettings.ctx.init({ layout: { width_presets: [], height_presets: [] }, appearance: {},
-  behavior: { plain_drag_action: 'reorder' }, gestures: {}, snap_hints: {} });
+  behavior: { plain_drag_action: 'reorder', drag_right_click_float: false }, gestures: {}, snap_hints: {} });
 dragSettings.ctx.autoSave(0);
 dragSettings.flush();
 assert.equal(dragSettings.saves.at(-1).config.behavior.plain_drag_action, 'reorder');
+assert.equal(dragSettings.saves.at(-1).config.behavior.drag_right_click_float, false);
 
 const shortcuts = commandFixture({ saving: true });
 shortcuts.ctx.configSnapshot.glazewm_compat = { port: 17000 };

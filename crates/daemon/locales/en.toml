@@ -328,6 +328,7 @@
 "settings.text.drag_reorder" = "Reorder column"
 "settings.behavior.focus_monitor_on_desktop_click.label" = "Focus monitor on desktop click"
 "settings.behavior.drag_column_gap_threshold_px.label" = "Column gap drop radius (px)"
+"settings.behavior.drag_right_click_float.label" = "Right-click during a drag to toggle floating"
 "settings.behavior.plain_drag_action.label" = "Plain drag action"
 "settings.behavior.plain_drag_action.description" = "Choose whether dragging without Shift merges a window or reorders its column. Shift does the other action"
 "settings.behavior.new_window_placement.label" = "New window placement"
