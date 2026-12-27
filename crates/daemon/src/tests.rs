@@ -10154,6 +10154,26 @@ fn cancelled_float_drag_stays_tiled() {
 }
 
 #[test]
+fn floating_drop_transfers_ownership_and_preserves_geometry() {
+    let mut state = AppState::new_with_config(test_config(), two_monitors());
+    state.paused = false;
+    state.ensure_workspace_exists(2, 1).unwrap();
+    state.active_workspace.insert(2, 1);
+    let source = &mut state.workspaces.get_mut(&1).unwrap()[0];
+    source
+        .add_floating(42, Rect::new(100, 100, 600, 400))
+        .unwrap();
+    source.set_floating_pinned(42, true);
+    let dropped = Rect::new(2100, 100, 600, 400);
+    state.record_floating_drop(42, dropped);
+    assert_eq!(state.find_window_workspace(42), Some((2, 1)));
+    let window = &state.workspaces[&2][1].floating_windows()[0];
+    assert_eq!(window.rect, dropped);
+    assert!(window.pinned);
+    assert_eq!(state.focused_monitor, 2);
+}
+
+#[test]
 fn float_drag_uses_active_workspace_on_drop_monitor() {
     let _desktop = display_change_regression::FixtureDesktop::enter();
     let fixture =

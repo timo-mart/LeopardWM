@@ -3724,6 +3724,44 @@ impl AppState {
         self.resize_hwnd = Some(hwnd);
     }
 
+    pub(crate) fn record_floating_drop(&mut self, hwnd: u64, rect: Rect) {
+        let Some((source, idx)) = self.find_window_workspace(hwnd) else {
+            return;
+        };
+        let workspace = &mut self.workspaces.get_mut(&source).unwrap()[idx];
+        if !workspace.update_floating(hwnd, rect) || self.paused {
+            return;
+        }
+        let monitors: Vec<_> = self.monitors.values().cloned().collect();
+        let Some(target) = find_monitor_for_rect(&monitors, &rect).map(|m| m.id) else {
+            return;
+        };
+        if target == source {
+            return;
+        }
+        let target_idx = self.active_workspace_idx(target);
+        let Some(destination) = self
+            .workspaces
+            .get_mut(&target)
+            .and_then(|v| v.get_mut(target_idx))
+        else {
+            return;
+        };
+        if destination.add_floating(hwnd, rect).is_err() {
+            return;
+        }
+        let origin = &mut self.workspaces.get_mut(&source).unwrap()[idx];
+        let pinned = origin
+            .floating_windows()
+            .iter()
+            .any(|w| w.id == hwnd && w.pinned);
+        origin.remove_floating(hwnd);
+        self.workspaces.get_mut(&target).unwrap()[target_idx].set_floating_pinned(hwnd, pinned);
+        self.forget_stashed_windows(&[hwnd]);
+        self.focused_monitor = target;
+        self.previous_focused_hwnd = Some(hwnd);
+    }
+
     fn on_move_size_end(&mut self, hwnd: u64) {
         debug!("User finished dragging/resizing window {}", hwnd);
 
@@ -3790,24 +3828,8 @@ impl AppState {
             // Floating geometry uses the visible DWM rect, not GetWindowRect.
             // Placement adds invisible-border insets; storing the outer rect would
             // grow the window by about 14 px on each drop.
-            if let Some((monitor_id, ws_idx)) = self.find_window_workspace(hwnd) {
-                if let Some(visible_rect) = visible_rect {
-                    if let Some(workspace) = self
-                        .workspaces
-                        .get_mut(&monitor_id)
-                        .and_then(|v| v.get_mut(ws_idx))
-                    {
-                        let updated = workspace.update_floating(hwnd, visible_rect);
-                        debug!("Floating window {} dropped at {:?}", hwnd, visible_rect);
-                        let monitors: Vec<_> = self.monitors.values().cloned().collect();
-                        if updated
-                            && find_monitor_for_rect(&monitors, &visible_rect)
-                                .is_some_and(|monitor| monitor.id != drag.source_monitor)
-                        {
-                            self.forget_stashed_windows(&[hwnd]);
-                        }
-                    }
-                }
+            if let Some(rect) = visible_rect {
+                self.record_floating_drop(hwnd, rect);
             }
             self.reset_drag_preview_without_target(hwnd);
             leopardwm_platform_win32::set_dwm_transitions_disabled(hwnd, false);
