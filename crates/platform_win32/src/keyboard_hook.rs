@@ -996,7 +996,10 @@ unsafe fn keyboard_ll_hook_inner(ncode: i32, wparam: WPARAM, lparam: LPARAM) -> 
                     "Hotkey dropped as repeat"
                 );
             }
-            if msg == KeyMsg::Up && !kb.flags.contains(LLKHF_INJECTED) && mask_win_scroll_release(kb.vkCode) {
+            if msg == KeyMsg::Up
+                && !kb.flags.contains(LLKHF_INJECTED)
+                && mask_win_scroll_release(kb.vkCode)
+            {
                 return LRESULT(1);
             }
             apply_action(action, foreground, overview_target, ncode, wparam, lparam)

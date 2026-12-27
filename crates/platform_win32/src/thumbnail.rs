@@ -459,11 +459,13 @@ impl ThumbnailHost {
                             );
                             // The virtual-screen animation host must not trigger
                             // the Shell's fullscreen Do Not Disturb behavior.
+                            crate::window_ops::record_set_prop("thumbnail::non_rude", h);
                             let _ = SetPropW(
                                 h,
                                 w!("NonRudeHWND"),
                                 Some(HANDLE(std::ptr::dangling_mut())),
                             );
+                            crate::window_ops::record_show_window("thumbnail::show", h);
                             let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
                             let _ = tx.send(Ok(h.0 as isize));
                             let mut msg = MSG::default();

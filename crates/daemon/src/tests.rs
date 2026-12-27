@@ -5382,7 +5382,13 @@ fn tiled_gap_preview_extracts_one_window_without_a_placeholder() {
     let drag = state.drag_state.take().unwrap();
     assert_eq!(drag.preview_mode, crate::state::DragPreviewMode::ColumnGap);
     assert_eq!(drag.last_drop_target.unwrap().window_slot, None);
-    state.finalize_drag_merge(100, &drag, 1, &stable[&100]);
+    state.finalize_drag_merge(
+        100,
+        &drag,
+        1,
+        &stable[&100],
+        Some((gap_x, target.y + target.height / 2)),
+    );
     let workspace = state.focused_workspace().unwrap();
     let (row, column, _) = workspace.find_window_location_rc(100).unwrap();
     assert_eq!(workspace.columns_for_row(row)[column].windows(), &[100]);

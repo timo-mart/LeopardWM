@@ -3714,7 +3714,9 @@ impl AppState {
         let drag = self.drag_state.take().unwrap();
         leopardwm_platform_win32::disarm_drag_float();
         self.clear_drag_placeholder();
-        self.restore_removed_drag_source(&drag);
+        if self.restore_removed_drag_source(&drag).is_err() {
+            return;
+        }
         self.pending_drag_hint = Some(crate::state::DragHintAction::Hide);
         self.resize_hwnd = Some(hwnd);
     }

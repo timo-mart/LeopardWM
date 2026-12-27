@@ -37,12 +37,7 @@ static FOCUS_ON_DESKTOP_CLICK: AtomicBool = AtomicBool::new(false);
 pub fn set_mouse_focus_modes(hover: bool, desktop_click: bool) {
     FOCUS_ON_HOVER.store(hover, Ordering::Relaxed);
     FOCUS_ON_DESKTOP_CLICK.store(desktop_click, Ordering::Relaxed);
-    *CURRENT_MOUSE_WINDOW
-        .lock()
-        .unwrap_or_else(recover_poisoned_mutex) = None;
-    *CURRENT_OVER_MANAGED
-        .lock()
-        .unwrap_or_else(recover_poisoned_mutex) = false;
+    *MOUSE_TRACKER.lock().unwrap_or_else(recover_poisoned_mutex) = MouseTracker::default();
 }
 
 pub fn set_focus_lock_modifier(modifier: &str) {
@@ -455,11 +450,11 @@ unsafe extern "system" fn mouse_ll_hook_proc(
             }
         }
         return CallNextHookEx(None, ncode, wparam, lparam);
-      }
-      if message != WM_MOUSEMOVE || !FOCUS_ON_HOVER.load(Ordering::Relaxed) {
-          return CallNextHookEx(None, ncode, wparam, lparam);
-      }
-      let mouse_struct = &*(lparam.0 as *const MSLLHOOKSTRUCT);
+    }
+    if message != WM_MOUSEMOVE || !FOCUS_ON_HOVER.load(Ordering::Relaxed) {
+        return CallNextHookEx(None, ncode, wparam, lparam);
+    }
+    let mouse_struct = &*(lparam.0 as *const MSLLHOOKSTRUCT);
     let point = mouse_struct.pt;
 
     let raw_hwnd = WindowFromPoint(point);

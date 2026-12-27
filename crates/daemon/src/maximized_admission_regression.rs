@@ -1014,7 +1014,8 @@ fn test_maximized_admission_identity_skip_reports_and_clears_pending() {
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     let (_hooks, events) = leopardwm_platform_win32::install_event_hooks().unwrap();
-    let blocker = MaximizedOwner::spawn();
+    // Keep the worker blocked until the lifetime token has been removed.
+    let blocker = MaximizedOwner::spawn_with_explicit_release(true);
     assert!(leopardwm_platform_win32::remove_maximizebox(blocker.window_id).unwrap());
     assert!(!leopardwm_platform_win32::wait_for_window_style_requests(
         Duration::from_millis(20)

@@ -307,7 +307,8 @@ pub fn is_window_effectively_visible(hwnd: WindowId) -> bool {
 ///
 /// Polls the asynchronous state because the daemon thread does not pump keyboard messages.
 pub fn is_shift_key_pressed() -> bool {
-    (unsafe { GetAsyncKeyState(VK_SHIFT.0 as i32) < 0 }) || crate::keyboard_hook::physical_shift_pressed()
+    (unsafe { GetAsyncKeyState(VK_SHIFT.0 as i32) < 0 })
+        || crate::keyboard_hook::physical_shift_pressed()
 }
 
 /// Get the current mouse cursor position in screen coordinates.

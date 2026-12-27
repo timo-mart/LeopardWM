@@ -2628,17 +2628,21 @@ async fn handle_gesture_event(
             }
             {
                 let mut state = ctx.state.lock().await;
-                if matches!(
-                    gesture_event,
-                    GestureEvent::ScrollUp
-                        | GestureEvent::ScrollDown
-                        | GestureEvent::SecondaryScrollUp
-                        | GestureEvent::SecondaryScrollDown
-                        | GestureEvent::HorizontalScrollLeft
-                        | GestureEvent::HorizontalScrollRight
-                        | GestureEvent::SecondaryHorizontalScrollLeft
-                        | GestureEvent::SecondaryHorizontalScrollRight
-                ) {
+                // A workspace move during a drag belongs to the captured window.
+                if state.drag_state.is_none()
+                    && state.monitors.len() > 1
+                    && matches!(
+                        gesture_event,
+                        GestureEvent::ScrollUp
+                            | GestureEvent::ScrollDown
+                            | GestureEvent::SecondaryScrollUp
+                            | GestureEvent::SecondaryScrollDown
+                            | GestureEvent::HorizontalScrollLeft
+                            | GestureEvent::HorizontalScrollRight
+                            | GestureEvent::SecondaryHorizontalScrollLeft
+                            | GestureEvent::SecondaryHorizontalScrollRight
+                    )
+                {
                     if let IpcResponse::Error { message } = state.focus_monitor_at_cursor() {
                         warn!(
                             "Wheel gesture could not select a monitor: {}",

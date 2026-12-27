@@ -1068,6 +1068,7 @@ impl AppState {
         config
     }
 
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn new_with_config(config: Config, monitors: Vec<MonitorInfo>) -> Self {
         use crate::helpers::ScaledLayoutParams;
 

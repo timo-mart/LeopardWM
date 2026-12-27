@@ -483,8 +483,9 @@ impl Workspace {
     ) -> bool {
         let fr = self.focused_row;
         let foc = self.rows[fr].focused_column;
-        let restored = !self.focused_column_is_maximized() && self.restore_maximized_column_in_row(fr, Some(foc));
-        if presets.is_empty() {
+        let restored = !self.focused_column_is_maximized()
+            && self.restore_maximized_column_in_row(fr, Some(foc));
+        if !presets.iter().any(|preset| preset.is_finite()) {
             return restored;
         }
         let base = self.width_base(viewport_width);
@@ -507,14 +508,14 @@ impl Workspace {
                 self.maximize_column_in_row(fr, foc, viewport_width);
             } else {
                 let new_width = self.column_width_for_fraction(fraction, viewport_width);
-                  let row = &mut self.rows[fr];
-                  row.clear_maximized_for_column(foc);
-                  row.columns[foc].set_width(new_width);
-              }
-              restored || self.rows[fr].columns[foc].width() != prev_width
-          } else {
-              restored
-          }
+                let row = &mut self.rows[fr];
+                row.clear_maximized_for_column(foc);
+                row.columns[foc].set_width(new_width);
+            }
+            restored || self.rows[fr].columns[foc].width() != prev_width
+        } else {
+            restored
+        }
     }
 
     pub fn snap_column_width_to_preset(
