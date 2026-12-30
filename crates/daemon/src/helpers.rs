@@ -1005,7 +1005,14 @@ impl AppState {
     /// without waiting for another command/event. If resume reapply fails,
     /// paused state is restored to avoid claiming a healthy resumed mode.
     pub(crate) fn toggle_pause(&mut self, source: &str) -> Result<()> {
+        self.set_paused(!self.paused, source)
+    }
+
+    pub(crate) fn set_paused(&mut self, paused: bool, source: &str) -> Result<()> {
         let was_paused = self.paused;
+        if paused == was_paused {
+            return Ok(());
+        }
         if was_paused {
             self.abort_active_ghost_transition();
         } else {
@@ -1013,7 +1020,7 @@ impl AppState {
             self.demote_all_floating_topmost("paused");
             self.release_animation_resources_on_pause();
         }
-        self.paused = !was_paused;
+        self.paused = paused;
         info!(
             "Tiling {} via {}",
             if self.paused { "paused" } else { "resumed" },

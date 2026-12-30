@@ -574,6 +574,10 @@ pub enum IpcCommand {
     PanicRevert,
     /// Toggle paused state for tiling operations.
     TogglePause,
+    /// Pause tiling if active.
+    Pause,
+    /// Resume tiling if paused.
+    Resume,
     /// Pause tiling and cascade every managed window without removing membership.
     ReleaseAllWindows,
     /// Toggle session-only ignore for the actual OS foreground window.
@@ -950,6 +954,9 @@ pub enum IpcResponse {
     DiagnosticSnapshotWritten { path: String },
     /// Daemon status information.
     StatusInfo {
+        /// Older daemons omit the pause state.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        paused: Option<bool>,
         /// Daemon version.
         version: String,
         /// Number of monitors.
@@ -1235,6 +1242,8 @@ mod tests {
             IpcCommand::Reload,
             IpcCommand::Stop,
             IpcCommand::PanicRevert,
+            IpcCommand::Pause,
+            IpcCommand::Resume,
             IpcCommand::TogglePause,
             IpcCommand::ReleaseAllWindows,
             IpcCommand::ToggleIgnore,
@@ -1365,6 +1374,7 @@ mod tests {
             },
             IpcResponse::FocusedWindowInfo { window: None },
             IpcResponse::StatusInfo {
+                paused: Some(false),
                 version: "0.1.0".to_string(),
                 monitors: 2,
                 total_windows: 5,

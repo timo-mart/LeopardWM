@@ -166,12 +166,17 @@ pub(crate) fn print_response(response: &IpcResponse) {
             }
         }
         IpcResponse::StatusInfo {
+            paused,
             version,
             monitors,
             total_windows,
             uptime_seconds,
         } => {
             println!("LeopardWM Daemon Status:");
+            println!(
+                "  Paused: {}",
+                paused.map_or("unknown", |p| if p { "yes" } else { "no" })
+            );
             println!("  Version: {}", version);
             println!("  Monitors: {}", monitors);
             println!("  Total windows: {}", total_windows);

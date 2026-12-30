@@ -981,6 +981,13 @@ impl AppState {
         response
     }
 
+    fn pause_response(result: anyhow::Result<()>) -> IpcResponse {
+        match result {
+            Ok(()) => IpcResponse::Ok,
+            Err(e) => IpcResponse::error(format!("Failed to apply layout: {e}")),
+        }
+    }
+
     fn handle_command_inner(&mut self, cmd: IpcCommand) -> IpcResponse {
         if is_focus_navigation(&cmd) {
             self.pending_sticky_refocus = None;
@@ -1138,12 +1145,9 @@ impl AppState {
                 Err(error) => IpcResponse::error(format!("Failed to apply layout: {}", error)),
             },
             IpcCommand::Reload => self.handle_reload(),
-            IpcCommand::TogglePause => {
-                if let Err(e) = self.toggle_pause("IPC toggle") {
-                    return IpcResponse::error(format!("Failed to apply layout: {}", e));
-                }
-                IpcResponse::Ok
-            }
+            IpcCommand::Pause => Self::pause_response(self.set_paused(true, "IPC pause")),
+            IpcCommand::Resume => Self::pause_response(self.set_paused(false, "IPC resume")),
+            IpcCommand::TogglePause => Self::pause_response(self.toggle_pause("IPC toggle")),
             IpcCommand::ReleaseAllWindows => match self.release_all_windows() {
                 Ok(()) => IpcResponse::Ok,
                 Err(e) => IpcResponse::error(format!("Failed to release all windows: {}", e)),
@@ -1640,6 +1644,7 @@ impl AppState {
             .map(|ws| ws.window_count() + ws.floating_count())
             .sum();
         IpcResponse::StatusInfo {
+            paused: Some(self.paused),
             version: env!("CARGO_PKG_VERSION").to_string(),
             monitors: self.monitors.len(),
             total_windows,

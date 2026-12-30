@@ -14979,6 +14979,22 @@ fn test_cmd_panic_revert() {
 }
 
 #[test]
+fn explicit_pause_and_resume_report_current_state() {
+    let mut state = AppState::new_with_config(test_config(), test_monitors());
+    for (cmd, paused) in [
+        (IpcCommand::Resume, false),
+        (IpcCommand::Pause, true),
+        (IpcCommand::Pause, true),
+        (IpcCommand::Resume, false),
+        (IpcCommand::Resume, false),
+    ] {
+        assert_eq!(state.handle_command(cmd), IpcResponse::Ok);
+        let status = state.handle_command(IpcCommand::QueryStatus);
+        assert_eq!(serde_json::to_value(status).unwrap()["paused"], paused);
+    }
+}
+
+#[test]
 fn test_cmd_toggle_pause() {
     let mut state = AppState::new_with_config(test_config(), test_monitors());
     state.paused = false;
@@ -19356,6 +19372,7 @@ fn test_cmd_query_status() {
             version,
             monitors,
             total_windows,
+            paused: _,
             uptime_seconds: _,
         } => {
             assert!(!version.is_empty());

@@ -2033,7 +2033,10 @@ async fn handle_ipc_command(
     let is_resize = matches!(&cmd, IpcCommand::Resize { .. });
     let is_pause_state_command = matches!(
         &cmd,
-        IpcCommand::TogglePause | IpcCommand::ReleaseAllWindows
+        IpcCommand::Pause
+            | IpcCommand::Resume
+            | IpcCommand::TogglePause
+            | IpcCommand::ReleaseAllWindows
     );
 
     let (response, should_animate, column_rect, hint_duration) = {

@@ -160,8 +160,11 @@ pub(crate) enum Commands {
         events: Option<Vec<String>>,
     },
     /// Toggle pause/resume of tiling operations
-    #[command(visible_alias = "pause")]
     TogglePause,
+    /// Pause tiling (succeeds if already paused)
+    Pause,
+    /// Resume tiling (succeeds if already active)
+    Resume,
     /// Pause tiling and cascade every managed window without removing it from management
     ReleaseAllWindows,
     /// Enable, disable, or check the swap-chain ghost-animation feature
@@ -255,8 +258,12 @@ pub(crate) enum Commands {
     MoveToWorkspacePrev,
     /// Toggle the workspace overview (map of non-empty workspaces)
     ToggleOverview,
-    /// Query daemon status
-    Status,
+    /// Show daemon status including whether tiling is paused
+    Status {
+        /// Print daemon status as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Run diagnostic checks
     Doctor {
         #[command(subcommand)]

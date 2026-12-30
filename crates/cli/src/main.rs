@@ -49,7 +49,7 @@ async fn main() -> Result<()> {
         Commands::Stop => return handle_stop().await,
         Commands::PanicRevert => return handle_panic_revert().await,
         Commands::EmergencyUncloak => return handle_emergency_uncloak(),
-        Commands::Status => return handle_status().await,
+        Commands::Status { json } => return handle_status(json).await,
         Commands::Doctor { action: None } => return handle_doctor().await,
         Commands::Doctor {
             action:

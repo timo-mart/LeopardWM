@@ -29,6 +29,12 @@ Press Ctrl+C to disconnect. The daemon does not need to know who is listening; r
 ## Protocol versions and capability checks
 
 The current IPC protocol is v4; the minimum supported version remains v1.
+The additive v4 commands `{"type":"pause"}` and `{"type":"resume"}` return
+Ok when already in the requested state. Only `toggle_pause` reverses the state.
+`query_status` returns `status_info` with a boolean `paused`. Older daemons
+omit this field. The CLI displays unknown in text mode and exits with an
+error for `status --json` when the field is unavailable.
+
 Version 2 added tabbed-column data and commands. Version 3 adds the one-shot
 `QueryHotkeys` command (`{"type":"query_hotkeys"}`) and `HotkeyList` response
 (`status: "hotkey_list"`) with binding records, scroll modifier, and issues.

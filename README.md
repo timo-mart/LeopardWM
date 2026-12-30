@@ -353,8 +353,14 @@ Examples below use whichever is shorter for the line. See the [CLI command refer
 ```bash
 lwm run                # start the daemon (idempotent — no-op if already running)
 lwm stop               # stop the daemon
-lwm status             # show version, monitor count, window count, uptime
+lwm pause              # pause tiling, safe to repeat
+lwm resume             # resume tiling, safe to repeat
+lwm toggle-pause       # switch between paused and active
+lwm status             # show pause state, version, monitor count, window count and uptime
+lwm status --json      # include a boolean paused field
 ```
+
+For Sunshine, use `lwm pause` before launch and `lwm resume` after exit. Both exit with zero when the desired state is already set and return a nonzero code on failure. Upgrade both binaries first. **Older CLIs treat `pause` as a toggle.** Scripts that relied on that alias should use `lwm toggle-pause`.
 
 Matching versions (Recommended): use the CLI and daemon from the same release. Corrected `lwm run` pending-apply handling depends on both sides understanding `apply_pending`. A matching pair reports a still-pending recovery landing as a non-success without emergency visibility restore. An older CLI maps that status to unknown and may invoke emergency restore. Mixed versions are not negotiated or isolated on the pipe. Pending handling does not change the Apply request shape. This release still advances the overall IPC protocol from v3 to v4 for workspace-state snapshots.
 
@@ -486,7 +492,7 @@ lwm release-all-windows
 This pauses tiling, clears LeopardWM's active decoration, globally attempts to
 restore any top-level windows parked at LeopardWM's off-screen sentinel, and
 cascades every tiled and floating managed window. Membership and admission stay
-intact: use `lwm toggle-pause` to resume tiling. The command has no confirmation
+intact: use `lwm resume` to resume tiling. The command has no confirmation
 prompt. If recovery fails or a live window cannot be restored, cascaded, or is
 still maximized, release may be partial, tiling remains paused, and the CLI
 reports the failure. Release first invalidates older animation work and waits up

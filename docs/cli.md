@@ -139,7 +139,7 @@ With a floating window focused, `set-width` and width/height preset commands siz
 | `lwm query focused` | Show focused window information. |
 | `lwm query all` | List all managed windows. |
 | `lwm query hotkeys` | List effective hotkeys and configuration diagnostics. |
-| `lwm status` | Show daemon status. |
+| `lwm status` | Show daemon status including pause state. Use `--json` for JSON with a boolean `paused` field. |
 | `lwm subscribe` | Stream newline-delimited JSON until disconnected. Optional `--events <KINDS>` is a comma-separated list: `workspace`, `focused_window`, `layout`, `config`, `heartbeat`, `workspace_state`. Without it, the legacy set excludes `workspace_state`. |
 
 See the [bar guide](yasb.md#any-bar) and [event schemas](../agent_docs/ipc-events.md) for snapshot transactions, reconnection and event fields.
@@ -150,7 +150,9 @@ See the [bar guide](yasb.md#any-bar) and [event schemas](../agent_docs/ipc-event
 |---|---|
 | `lwm run` | Start the daemon if needed and apply layout. `--no-apply` skips the apply; `--wait-ms <MS>` defaults to 5000; `--safe-mode` starts without hotkeys or cloaking; `--no-watchdog` starts directly without crash recovery or auto-restart. |
 | `lwm stop` | Stop the daemon. |
-| `lwm toggle-pause` | Toggle tiling pause/resume. Alias: `lwm pause`. |
+| `lwm toggle-pause` | Toggle tiling pause/resume. |
+| `lwm pause` | Pause tiling. Succeeds if already paused. |
+| `lwm resume` | Resume tiling. Succeeds if already active. |
 | `lwm refresh` | Re-enumerate windows. |
 | `lwm reload` | Reload configuration. |
 | `lwm release-all-windows` | Pause tiling and cascade managed windows without removing membership. |

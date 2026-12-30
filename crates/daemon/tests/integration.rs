@@ -122,6 +122,7 @@ fn test_all_responses_roundtrip() {
         },
         IpcResponse::FocusedWindowInfo { window: None },
         IpcResponse::StatusInfo {
+            paused: Some(false),
             version: "0.1.0-test".to_string(),
             monitors: 2,
             total_windows: 7,

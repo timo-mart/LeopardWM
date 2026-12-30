@@ -473,6 +473,7 @@ fn required_health_and_status_are_not_optional() {
     };
     assert!(require_health_info(&health).is_ok());
     assert!(require_status_info(&IpcResponse::StatusInfo {
+        paused: None,
         version: "0".into(),
         monitors: 1,
         total_windows: 0,

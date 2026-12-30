@@ -136,7 +136,7 @@ pub(crate) fn to_ipc_command(cmd: &Commands) -> IpcCommand {
         Commands::MoveToWorkspaceNext => IpcCommand::MoveToWorkspaceNext,
         Commands::MoveToWorkspacePrev => IpcCommand::MoveToWorkspacePrev,
         Commands::ToggleOverview => IpcCommand::ToggleOverview,
-        Commands::Status => IpcCommand::QueryStatus,
+        Commands::Status { .. } => IpcCommand::QueryStatus,
         Commands::PanicRevert => IpcCommand::PanicRevert,
         Commands::Run { .. } => unreachable!("Run handled separately"),
         Commands::Subscribe { .. } => unreachable!("Subscribe handled separately"),
@@ -149,6 +149,8 @@ pub(crate) fn to_ipc_command(cmd: &Commands) -> IpcCommand {
         Commands::Config { .. } => unreachable!("Config handled separately"),
         Commands::EmergencyUncloak => unreachable!("EmergencyUncloak handled separately"),
         Commands::Stop => IpcCommand::Stop,
+        Commands::Pause => IpcCommand::Pause,
+        Commands::Resume => IpcCommand::Resume,
         Commands::TogglePause => IpcCommand::TogglePause,
         Commands::ReleaseAllWindows => IpcCommand::ReleaseAllWindows,
         Commands::Ghost { action } => IpcCommand::SetGhostAnimation {

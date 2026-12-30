@@ -536,7 +536,7 @@ pub(crate) async fn handle_panic_revert() -> Result<()> {
     Ok(())
 }
 
-pub(crate) async fn handle_status() -> Result<()> {
+pub(crate) async fn handle_status(json: bool) -> Result<()> {
     if !probe_daemon_running()? {
         anyhow::bail!("Daemon is not running. Start it with `leopardwm-cli run`.");
     }
@@ -544,9 +544,21 @@ pub(crate) async fn handle_status() -> Result<()> {
     let response = send_command(IpcCommand::QueryStatus)
         .await
         .context("Daemon appears reachable but did not return status")?;
-    print_response(&response);
-    if is_non_success_response(&response) {
-        std::process::exit(1);
+    if json {
+        match &response {
+            IpcResponse::StatusInfo {
+                paused: Some(_), ..
+            } => println!("{}", serde_json::to_string(&response)?),
+            IpcResponse::StatusInfo { .. } => {
+                anyhow::bail!("Update the daemon to report pause state")
+            }
+            other => anyhow::bail!("Failed to query status: {other:?}"),
+        }
+    } else {
+        print_response(&response);
+        if is_non_success_response(&response) {
+            std::process::exit(1);
+        }
     }
     Ok(())
 }

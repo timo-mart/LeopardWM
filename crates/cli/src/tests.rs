@@ -780,9 +780,17 @@ fn test_cli_alias_recover_parses_to_panic_revert() {
 }
 
 #[test]
-fn test_cli_alias_pause_parses_to_toggle_pause() {
-    let cli = Cli::try_parse_from(["leopardwm-cli", "pause"]).expect("alias should parse");
-    assert!(matches!(cli.command, Commands::TogglePause));
+fn pause_commands_and_json_status() {
+    for (name, expected) in [
+        ("pause", IpcCommand::Pause),
+        ("resume", IpcCommand::Resume),
+        ("toggle-pause", IpcCommand::TogglePause),
+    ] {
+        let cli = Cli::try_parse_from(["lwm", name]).unwrap();
+        assert_eq!(to_ipc_command(&cli.command), expected);
+    }
+    let cli = Cli::try_parse_from(["lwm", "status", "--json"]).unwrap();
+    assert!(matches!(cli.command, Commands::Status { json: true }));
 }
 
 #[test]
@@ -1392,7 +1400,7 @@ fn test_to_ipc_command_equalize_widths() {
 
 #[test]
 fn test_to_ipc_command_status() {
-    let cmd = Commands::Status;
+    let cmd = Commands::Status { json: false };
     assert!(matches!(to_ipc_command(&cmd), IpcCommand::QueryStatus));
 }
 
